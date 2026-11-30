@@ -257,7 +257,10 @@ unreachable, and it contains a leftover debugging \texttt{print}. Second, an
 input with a single kind has no pairs to cover, and the tool fails on it with an
 unhandled \texttt{KeyError} instead of producing configurations or rejecting
 the input. This defect has since been resolved by input validation, as described
-in Section~\ref{sec:tsi-weights}.
+in Section~\ref{sec:tsi-weights}. A third deviation, which concerns the
+handling of zero weights during prioritisation, was revealed later by the debug
+logging introduced in Section~\ref{sec:logging} and is described in
+Section~\ref{sec:logging-zero-weight}.
 
 % TODO: what else is missing in the existing solution
 \section{}
@@ -567,8 +570,11 @@ divergence~\eqref{eq:kl} is checked separately, as in the implementation. The te
 where $m$ is the margin, for $m \in \{0.05, 0.2\}$ on two weighted
 specifications. As with \texttt{expected\_pairs}, the divergence is computed
 from the emitted configurations alone, independently of the generator's
-internal bookkeeping. Zero weights are excluded from this test because no
-divergence is computed for them~\cite[p.~26]{Urban2024thesis}.
+internal bookkeeping. Zero weights are excluded from this test because,
+according to Urban's design, no divergence is computed for
+them~\cite[p.~26]{Urban2024thesis}. As shown later in
+Section~\ref{sec:logging-zero-weight}, the implementation departs from this
+design.
 
 \paragraph{A defect exposed by a single-kind input.} A specification with only
 one kind, such as \texttt{\{"P1": ["a", "b"]\}}, has no required pairs, since
@@ -991,7 +997,8 @@ into another program or capture it as a step result, and the tool itself no
 longer needs to manage files. To keep standard output machine-readable, all
 auxiliary information is written to standard error. The warning issued when no
 further unique configuration can be generated already used the
-\texttt{warnings} module, and the statistics printed by \texttt{-{}-count} were
+\texttt{warnings} module, which writes to standard error (it was later replaced
+by a logging library, see Section~\ref{sec:logging}), and the statistics printed by \texttt{-{}-count} were
 redirected to standard error as well. For the same reason, the leftover
 debugging \texttt{print} mentioned in Section~\ref{sec:existing-solution} was
 removed, since it would have corrupted the output had it ever been reached. The
@@ -1048,6 +1055,205 @@ golden-output test now compares the default \gls{CSV} output. The test of the
 equivalent check of the \gls{CSV} output. The complete suite comprises 62
 passing tests.
 
+\section{Logging}
+\label{sec:logging}
+
+Logging was not part of the original tool. It was designed and added to the
+generator as part of this thesis, and this section describes its motivation,
+design and the defect it helped to reveal.
+
+\subsection{Motivation}
+The original tool communicated with its user only through the generated
+configurations, the statistics of \texttt{-{}-count}~\cite[p.~24]{Urban2024thesis},
+and a single warning, issued through the Python \texttt{warnings} module when no
+further unique configuration could be
+generated~\cite[pp.~28, 34]{Urban2024thesis}. The input was validated by the
+class \texttt{ParametersCheck}~\cite[p.~23]{Urban2024thesis}, but invalid input
+terminated the program with an unhandled exception and a full Python
+traceback. Neither is adequate for the intended use of the tool within an
+automated pipeline (Chapter~\ref{ch:test-automation}). There the tool runs
+unattended, and its diagnostic output is the only record of a run. The
+maintainer of the pipeline needs to know how large the generated matrix is and
+how long its generation took, and, when the weights cannot be met, which values
+are responsible. Moreover, the \texttt{warnings} module is intended for issues
+that the calling code can avoid and should be modified to avoid, such as the use
+of a deprecated interface. For events that the user cannot prevent but should
+be informed about, the Python documentation recommends logging
+instead~\cite{python-logging-howto}. Exhausting the unique configurations
+belongs to the latter category.
+
+\subsection{Choice of library}
+The standard \texttt{logging} module requires a logger, a handler and a
+formatter to be configured before the first record is emitted. The tool instead
+uses the Loguru library~\cite{loguru}, which provides a single, preconfigured
+\texttt{logger} object that every module imports directly. Each record carries a
+timestamp, its level, and the module, function and line from which it was
+emitted, without any configuration. Messages are written with deferred
+brace-style formatting, for instance
+\texttt{logger.info("Generated \{\} configurations", count)}, and the message is
+formatted only if a record of the given level is actually emitted. Loguru writes
+to standard error by default, which is consistent with the requirement of
+Section~\ref{sec:formats} that standard output carries only the generated
+configurations. The library was added to the dependencies in the
+\texttt{Pipfile} and to the packages installed in the container image
+(Section~\ref{sec:containerfile}).
+
+\subsection{Verbosity levels}
+The default level of the tool is \emph{warning}, so that a run without problems
+produces no diagnostic output at all. The new option \texttt{-{}-verbose}
+(\texttt{-v}) is a counting option of \texttt{click}: a single \texttt{-v}
+lowers the level to \emph{info}, and \texttt{-vv} lowers it to \emph{debug};
+further repetitions keep the debug level. At the start of each invocation,
+\texttt{main} replaces the default handler of Loguru, which emits records of
+every level, with a handler writing to standard error at the selected level.
+Table~\ref{tab:log-events} lists the events that the tool logs.
+
+\begin{table}[h]
+  \centering
+  \begin{tabular}{llp{0.55\textwidth}}
+    \hline
+    Level & Module & Event \\
+    \hline
+    error   & \texttt{main} & the specification cannot be parsed or fails validation \\
+    warning & \texttt{main} & no further unique configuration can bring the
+                              frequencies closer to the weights \\
+    info    & \texttt{main} & before generation, the number of kinds, values and
+                              required pairs and the margin; after generation,
+                              the number of configurations and the elapsed time \\
+    info    & \texttt{parameters\_check} & a kind with a single value; a weight
+                              equal to the default weight of one \\
+    debug   & \texttt{file\_formats} & the input format detected from the file
+                              extension, the failure of an attempted parser, and
+                              the format the specification was finally read as \\
+    debug   & \texttt{pairwise} & after each configuration of the
+                              prioritisation phase, the values outside the margin
+                              together with their current and required share \\
+    \hline
+  \end{tabular}
+  \caption{Events logged by the generator.}
+  \label{tab:log-events}
+\end{table}
+
+The summary at the info level records the size of the problem and of the
+resulting matrix for every run of the pipeline. The two checks of
+\texttt{ParametersCheck} report input that is valid but possibly unintended: a
+kind with a single value is constant across all configurations, and a weight of
+one has the same effect as no weight. They are logged at the info rather than
+the warning level, because both may be written deliberately. The example in the
+\texttt{README} of the tool itself sets a weight of one explicitly, and a
+warning would be issued for every run of the documented example.
+
+The values outside the margin are logged by the method \texttt{\_check\_ratio},
+which decides whether the frequencies meet the weights, i.e.\ whether the
+\gls{KL} divergence of every value from its required ratio lies within the
+margin~\cite[p.~24]{Urban2024thesis}. Its result is unchanged; instead of
+returning at the first value outside the margin, it collects all such values and
+logs them with their current and required share. Because the method is
+evaluated after every configuration of the prioritisation
+phase~\cite[pp.~26--28]{Urban2024thesis}, these records are emitted at the debug level, where their
+number does not obscure the other output. When generation stops early, the last
+of these records describes the final state of the matrix, and the warning
+directs the user to run the tool with \texttt{-vv} to see it.
+
+\subsection{Reporting of invalid input}
+The exceptions raised by \texttt{ParametersCheck} were given a common base
+class, \texttt{InvalidParameters}. The function \texttt{main} catches it
+together with \texttt{InvalidInputFile} from \texttt{file\_formats}, logs the
+message at the error level and terminates with exit status one. The user thus
+receives a single line stating the reason, for example
+\enquote{At least two parameter kinds are required for pairwise testing, got
+1.}, instead of a traceback, and a pipeline step running the tool fails on the
+non-zero exit status. The leading line break was removed from the exception
+messages, as it served only to separate the message from the name of the
+exception in a traceback. Errors in the command-line arguments themselves
+continue to be reported by \texttt{click}, with exit status two.
+
+\subsection{Tests}
+Records of Loguru bypass the \texttt{warnings} module, so the tests that
+asserted the warning with \texttt{pytest.warns} had to be changed. Since
+\texttt{main} creates its handler on each invocation, the handler writes to the
+standard error stream that is current at that moment, which under
+\texttt{CliRunner} (Section~\ref{sec:tsi-clirunner}) is the captured stream.
+The tests therefore assert directly on the captured standard error, as a user
+would observe it. The new test \texttt{test\_verbosity} temporarily wraps the
+validation method so that it emits one info and one debug record, and checks
+which of them appear without the option and with \texttt{-v},
+\texttt{-{}-verbose}, \texttt{-vv} and \texttt{-vvv}. The test
+\texttt{test\_suspicious\_input\_reported} verifies that the checks of
+suspicious input and the summary appear with \texttt{-v} and that the standard
+error remains empty without it, and the test of unattainable weights verifies
+that the values outside the margin are reported only with \texttt{-vv}. The
+tests of invalid input, including those of Section~\ref{sec:formats}, now
+assert exit status one and the message on standard error instead of the class of
+the raised exception, which is no longer observable by the user. The complete
+suite comprises 68 passing tests.
+
+\subsection{A defect revealed by debug logging}
+\label{sec:logging-zero-weight}
+The debug records of the ratio check, added in this thesis, exposed a
+discrepancy between Urban's design of the zero weight and its implementation.
+According to Urban, a value with weight
+zero is used only during the basic pairwise generation: it is not considered
+when values are selected during prioritisation, and no \gls{KL} divergence is
+computed for it~\cite[p.~26]{Urban2024thesis}. Urban uses this, for example, for
+the Oracle database, whose deployment is costly, so that testing it within the
+pairwise coverage alone suffices~\cite[p.~32]{Urban2024thesis}.
+Listing~\ref{lst:zero-weight-debug} shows the last debug record of a run on
+three kinds with two values each, \texttt{P1: [a, b]}, \texttt{P2: [1, 2]} and
+\texttt{P3: [x, y]}, with the weights \texttt{a: 0} and \texttt{x: 3}.
+%
+\begin{lstlisting}[caption={Debug output of the ratio check with a zero weight (abridged).},label={lst:zero-weight-debug}]
+$ pairwise -vv parameters.json
+DEBUG | pairwise:_check_ratio - 6 configurations, values outside
+  the weight margin 0.05: a 33.3% (expected 50.0%), y 50.0%
+  (expected 25.0%), x 50.0% (expected 75.0%), b 66.7% (expected 50.0%)
+WARNING | __main__:main - No more unique configuration meeting the
+  requirements, run with -vv to see the values outside the margin
+\end{lstlisting}
+%
+The value \texttt{a} appears among the values outside the margin, with a
+required share of $50\%$, which is the share of an unweighted value. In Urban's
+design, the required frequency of a value is proportional to its
+weight~\cite[p.~21]{Urban2024thesis}, and an unweighted value has the implicit
+weight of one. The cause lies in the method \texttt{\_create\_ratio}, which
+computes the required shares and substitutes the default weight of one for every weight that evaluates to
+false, the weight zero included. The methods \texttt{\_kl\_divergence} and
+\texttt{\_check\_ratio} then iterate over all values without exception. Of the
+three properties of the zero weight, the implementation therefore satisfies the
+first two, since a zero-weight value is skipped during selection once its pairs
+are covered, but not the third. This has two consequences. First, the ratio
+check succeeds for a zero-weight value only if the share it obtained during
+pairwise generation happens to lie within the margin of the share of an
+unweighted value. Otherwise, since the value is never added again, the generator
+continues prioritisation until no unique configuration remains and ends with
+the warning~\cite[p.~28]{Urban2024thesis}. Second, the zero-weight value claims a part of the total weight of
+its kind, which lowers the required shares of the other values in that kind; in
+Listing~\ref{lst:zero-weight-debug}, the value \texttt{b} is required to occupy
+$50\%$ of the configurations rather than all the remaining ones.
+
+To establish whether the defect was introduced by the changes made in this
+work, the implementation was compared with the version committed by Urban as
+the result of his thesis~\cite{Urban2024thesis}. The
+changes to the module \texttt{pairwise} concern only the output of the
+configurations and the statistics (Section~\ref{sec:formats}). The methods that
+compute the required shares, the divergence and the ratio check are identical
+to the original, and the original version produces the same configurations,
+the same counts and the same warning for the specification above. The defect is
+therefore present in the original implementation. It was not detected by the
+test suite, because the test of the margin in Section~\ref{sec:tsi-weights}
+excludes zero weights in accordance with Urban's design.
+
+The defect has not been corrected in this work. Removing zero-weight values
+from the ratio check alone would not suffice, because Urban's design does not
+define the required shares of the remaining values of such a
+kind~\cite[pp.~21, 26]{Urban2024thesis}. Excluding
+the zero-weight value from the total weight of its kind would require
+\texttt{b} in the example above to occupy every configuration, which is
+unattainable, because \texttt{a} necessarily appears in the configurations
+that cover its pairs. A correction thus requires the required shares to be
+redefined first, for example over the configurations generated during
+prioritisation only, and is left as future work.
+
 \chapter{Test automation}
 \label{ch:test-automation}
 Into into chapter
@@ -1061,6 +1267,10 @@ Example of generated configurations and tekton pipeline runs for single release 
 
 \chapter{Future work}
 GUI
+
+Redefinition of the required shares in kinds containing a zero-weight value and
+correction of its handling in the ratio check
+(Section~\ref{sec:logging-zero-weight}).
 
 \chapter*{Conclusion}
 \addcontentsline{toc}{chapter}{Conclusion}
