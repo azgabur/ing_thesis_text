@@ -136,6 +136,8 @@
 \def\thesis@declaration{\thesis@@{declaration}}
 \long\def\KV@thesis@declaration#1{%
   \long\def\thesis@declaration{#1}}
+\long\def\KV@thesis@declarationAI#1{%
+  \long\def\thesis@declarationAI{#1}}
 \newif\ifthesis@woman\thesis@womanfalse
 \define@key{thesis}{gender}{%
   \def\thesis@male{m}%

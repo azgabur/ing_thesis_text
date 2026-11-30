@@ -108,6 +108,7 @@
 \gdef\thesis@english@keywordsTitle{Keywords}
 \gdef\thesis@english@thanksTitle{Acknowledgements}
 \gdef\thesis@english@declarationTitle{Declaration}
+\gdef\thesis@english@declarationAITitle{Declaration on the use of artificial intelligence}
 \gdef\thesis@english@summaryTitle{Summary}
 \gdef\thesis@english@idTitle{ID}
 \gdef\thesis@english@typeName@sempaper{Seminar Paper}
