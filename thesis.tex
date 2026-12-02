@@ -665,9 +665,14 @@ configuration, are not reached by any of the chosen specifications.
 
 Three limitations qualify the preceding results. First, as noted in
 Section~\ref{sec:tsi-clirunner}, in-process invocation does not traverse the
-packaging entry point; a broken script declaration or module guard would escape
-the suite. A single end-to-end smoke test retaining the subprocess invocation
-would close this gap at modest cost and is recommended as future work. Second,
+packaging entry point, so a defect in the way the tool is started escapes the
+suite. This limitation is not merely hypothetical: the defect described in
+Section~\ref{sec:packaging-defect} prevented the tool from starting at all,
+while every test of the suite passed. The restructuring described in
+Section~\ref{sec:packaging} removed the cause of that defect, but not the
+limitation itself. A single end-to-end smoke test that starts the installed
+command in a separate process would close the gap at modest cost
+(Chapter~\ref{ch:future-work}). Second,
 the property tests presuppose that the generator is deterministic, so that a
 single invocation per specification is representative; this holds for the current
 implementation, which employs no randomness, but would need revisiting should a
@@ -784,7 +789,10 @@ copied, so the tests, local input files and the Git history do not end up in the
 image. The entrypoint gives the script by its absolute path. Python adds the
 directory of the executed script to the module search path, so the top-level
 imports in \texttt{main.py} work from any working directory and the limitation
-described in Section~\ref{sec:container-motivation} is eliminated. The default
+described in Section~\ref{sec:container-motivation} is eliminated. The same
+behaviour of the module search path later caused a defect in the entry point,
+and the \texttt{Containerfile} was changed to install the tool as a package, as
+described in Section~\ref{sec:packaging}. The default
 command \texttt{-{}-help} prints the usage of the tool when the container is
 started without arguments. Any arguments passed to the container replace this
 default and are forwarded directly to the \gls{CLI}; consequently, the image is
@@ -1123,10 +1131,10 @@ Table~\ref{tab:log-events} lists the events that the tool logs.
     \hline
     Level & Module & Event \\
     \hline
-    error   & \texttt{main} & the specification cannot be parsed or fails validation \\
-    warning & \texttt{main} & no further unique configuration can bring the
+    error   & \texttt{cli} & the specification cannot be parsed or fails validation \\
+    warning & \texttt{cli} & no further unique configuration can bring the
                               frequencies closer to the weights \\
-    info    & \texttt{main} & before generation, the number of kinds, values and
+    info    & \texttt{cli} & before generation, the number of kinds, values and
                               required pairs and the margin; after generation,
                               the number of configurations and the elapsed time \\
     info    & \texttt{parameters\_check} & a kind with a single value; a weight
@@ -1134,12 +1142,13 @@ Table~\ref{tab:log-events} lists the events that the tool logs.
     debug   & \texttt{file\_formats} & the input format detected from the file
                               extension, the failure of an attempted parser, and
                               the format the specification was finally read as \\
-    debug   & \texttt{pairwise} & after each configuration of the
+    debug   & \texttt{generator} & after each configuration of the
                               prioritisation phase, the values outside the margin
                               together with their current and required share \\
     \hline
   \end{tabular}
-  \caption{Events logged by the generator.}
+  \caption{Events logged by the generator, by module of the package
+    \texttt{pairwise} (Section~\ref{sec:packaging-structure}).}
   \label{tab:log-events}
 \end{table}
 
@@ -1175,7 +1184,10 @@ receives a single line stating the reason, for example
 non-zero exit status. The leading line break was removed from the exception
 messages, as it served only to separate the message from the name of the
 exception in a traceback. Errors in the command-line arguments themselves
-continue to be reported by \texttt{click}, with exit status two.
+continue to be reported by \texttt{click}, with exit status two. Finally,
+\texttt{InvalidParameters} and \texttt{InvalidInputFile} were given a common
+base class, \texttt{PairwiseException}, from which all exceptions of the tool
+derive; its placement is discussed in Section~\ref{sec:packaging-defect}.
 
 \subsection{Tests}
 Records of Loguru bypass the \texttt{warnings} module, so the tests that
@@ -1213,10 +1225,11 @@ three kinds with two values each, \texttt{P1: [a, b]}, \texttt{P2: [1, 2]} and
 %
 \begin{lstlisting}[caption={Debug output of the ratio check with a zero weight (abridged).},label={lst:zero-weight-debug}]
 $ pairwise -vv parameters.json
-DEBUG | pairwise:_check_ratio - 6 configurations, values outside
-  the weight margin 0.05: a 33.3% (expected 50.0%), y 50.0%
-  (expected 25.0%), x 50.0% (expected 75.0%), b 66.7% (expected 50.0%)
-WARNING | __main__:main - No more unique configuration meeting the
+DEBUG | pairwise.generator:_check_ratio - 6 configurations,
+  values outside the weight margin 0.05: a 33.3% (expected 50.0%),
+  y 50.0% (expected 25.0%), x 50.0% (expected 75.0%),
+  b 66.7% (expected 50.0%)
+WARNING | pairwise.cli:main - No more unique configuration meeting the
   requirements, run with -vv to see the values outside the margin
 \end{lstlisting}
 %
@@ -1243,7 +1256,8 @@ $50\%$ of the configurations rather than all the remaining ones.
 To establish whether the defect was introduced by the changes made in this
 work, the implementation was compared with the version committed by Urban as
 the result of his thesis~\cite{Urban2024thesis}. The
-changes to the module \texttt{pairwise} concern only the output of the
+changes to the module \texttt{generator}, named \texttt{pairwise} in the
+original version, concern only the output of the
 configurations and the statistics (Section~\ref{sec:formats}). The methods that
 compute the required shares, the divergence and the ratio check are identical
 to the original, and the original version produces the same configurations,
@@ -1263,6 +1277,299 @@ that cover its pairs. A correction thus requires the required shares to be
 redefined first, for example over the configurations generated during
 prioritisation only, and is left as future work.
 
+\section{Packaging}
+\label{sec:packaging}
+
+The original tool was not a Python package in the sense of the packaging
+standards: it could neither be installed nor imported from outside its
+repository. This section describes a defect that this arrangement caused, the
+conventions that a Python command-line tool is expected to follow, and the
+restructuring of the repository according to them.
+
+\subsection{Original structure}
+\label{sec:packaging-original}
+The source code of the tool was located in the directory \texttt{main}, which
+contained the module \texttt{main.py} with the \gls{CLI}, the modules
+\texttt{pairwise.py} and \texttt{parameters\_check.py} with the two classes
+described in Section~\ref{sec:existing-solution}, the module
+\texttt{file\_formats.py} added in Section~\ref{sec:formats}, and an almost
+empty \texttt{\_\_init\_\_.py}. The tool was started by the script declaration
+\texttt{pairwise = "python main/main.py"} in the \texttt{[scripts]} section of
+the \texttt{Pipfile}, and the dependencies were listed only in its
+\texttt{[packages]} section. The modules imported each other as top-level
+modules, for instance \texttt{from pairwise import Pairwise}. Such imports work
+only because the interpreter, when it executes a script given by its path,
+prepends the directory of the script to the module search
+path~\cite{python-sys-path}. The tests, which import the \gls{CLI} as
+\texttt{main.main} with the root of the repository on the search path, relied
+on an explicit insertion of the directory \texttt{main} into the search path in
+\texttt{conftest.py} to make the same imports work. The directory was therefore
+used in two different ways: as the package \texttt{main} by the tests, and as a
+directory of unrelated top-level modules when the tool was started.
+
+\subsection{A defect in the entry point}
+\label{sec:packaging-defect}
+The two ways diverged after a change that followed the work on logging. To give
+all exceptions of the tool a common ancestor, the class
+\texttt{PairwiseException} was defined in \texttt{main/\_\_init\_\_.py} and made
+the base class of \texttt{InvalidParameters} and \texttt{InvalidInputFile}
+(Section~\ref{sec:logging}). The modules \texttt{file\_formats} and
+\texttt{parameters\_check} imported it as
+\texttt{from main import PairwiseException}. The whole test suite passed, but
+the tool itself could no longer be started, because every invocation terminated
+with the following error:
+%
+\begin{lstlisting}[caption={Error raised at start-up of the tool (abridged).},label={lst:import-error}]
+ImportError: cannot import name 'INPUT_FORMATS' from 'file_formats'
+\end{lstlisting}
+%
+When the tool is started by \texttt{python main/main.py}, the file
+\texttt{main.py} is executed as the module \texttt{\_\_main\_\_}, and the
+directory \texttt{main} is the first entry of the module search path.
+Consequently, the name \texttt{main} refers not to the package, but to the file
+\texttt{main/main.py}. The execution then proceeds as follows:
+%
+\begin{enumerate}
+  \item \texttt{main.py}, running as \texttt{\_\_main\_\_}, imports
+        \texttt{file\_formats};
+  \item the statement \texttt{from main import PairwiseException} in
+        \texttt{file\_formats} imports the file \texttt{main.py} a second time,
+        now under the name \texttt{main};
+  \item this second copy of \texttt{main.py} requests the constant
+        \texttt{INPUT\_FORMATS} from \texttt{file\_formats}, which is only
+        partially initialised, because its execution was suspended at the import
+        of the exception, before the constant was defined.
+\end{enumerate}
+%
+The cyclic import thus fails with the error of
+Listing~\ref{lst:import-error}. The same failure affected the container image,
+whose entrypoint also executed the script by its path
+(Section~\ref{sec:containerfile}). Under the test runner, the name
+\texttt{main} denotes the package, so the cycle does not arise. The defect is a
+direct instance of the limitation identified in Section~\ref{sec:tsi-validity}:
+since the tests invoke the command in-process, they do not traverse the entry
+point by which the tool is actually started, and a defect in it escapes the
+suite.
+
+The defect could have been removed locally, for example by moving the exception
+into a separate top-level module. Its cause, however, lies in the structure of
+the repository itself, in which the meaning of an import depends on the manner
+in which the tool is started. The repository was therefore restructured
+according to the conventions of Python packaging, which rule out this class of
+defects.
+
+\subsection{Packaging conventions}
+\label{sec:packaging-conventions}
+The Python Packaging Authority (\gls{PyPA}) maintains the specifications and the
+documentation of Python packaging. For a command-line tool, they lead to the
+following conventions:
+%
+\begin{itemize}
+  \item the file \texttt{pyproject.toml} describes the project. The table
+        \texttt{[build-system]} names the build backend that turns the source
+        tree into an installable distribution~\cite{pep517}, and the table
+        \texttt{[project]} holds the metadata of the project, such as the
+        name, version, authors and dependencies, in a form independent of the
+        build backend~\cite{pep621};
+  \item the importable code forms a single package whose name identifies the
+        project;
+  \item the executable command is declared as an entry point in the table
+        \texttt{[project.scripts]}. When the project is installed, the installer
+        creates an executable wrapper that imports the declared function and
+        calls it~\cite{pypa-entry-points}, so the command does not depend on the
+        location of the source files or on the working directory;
+  \item the modules of the package import each other by absolute names, which
+        PEP~8 recommends over explicit relative imports as more readable and
+        better behaved~\cite{pep8};
+  \item the package contains the module \texttt{\_\_main\_\_.py}, which the
+        interpreter executes when the package is run as
+        \texttt{python -m}~\textit{package}~\cite{python-main};
+  \item the package is placed in a subdirectory \texttt{src} of the repository
+        (the \emph{src layout}). Because the interpreter includes the current
+        working directory, or the directory of the executed script, in the
+        module search path, a package located in the root of the repository can
+        be imported without being installed. The src layout prevents such
+        accidental use of the source tree and ensures that the installed copy of
+        the package is used~\cite{pypa-src-layout}. In exchange, the package has
+        to be installed even during development, which is usually done in the
+        editable mode~\cite{setuptools-development-mode}.
+\end{itemize}
+
+\subsection{New structure}
+\label{sec:packaging-structure}
+The source code was moved into the package \texttt{pairwise} in the src layout,
+as shown in Listing~\ref{lst:package-layout}. The files were moved with
+\texttt{git mv}, so that their history is preserved.
+%
+\begin{lstlisting}[caption={Structure of the repository after the restructuring (abridged).},label={lst:package-layout}]
+pyproject.toml
+Pipfile
+Containerfile
+src/pairwise/
+    __init__.py          package docstring
+    __main__.py          python -m pairwise
+    cli.py               formerly main/main.py
+    errors.py            PairwiseException
+    file_formats.py
+    generator.py         formerly main/pairwise.py
+    parameters_check.py
+tests/
+\end{lstlisting}
+%
+The module \texttt{main.py} was renamed to \texttt{cli.py}, which describes its
+content, the command-line interface. The module \texttt{pairwise.py} was renamed
+to \texttt{generator.py}, because inside the package \texttt{pairwise} it would
+have been addressed as \texttt{pairwise.pairwise}, a name that is ambiguous in
+imports and in error messages. The new name also matches the term
+\emph{generator module} used in Section~\ref{sec:test-suite-improvements}.
+The base exception \texttt{PairwiseException} was moved from
+\texttt{\_\_init\_\_.py} into the new module \texttt{errors.py}. The exception
+thus resides in a module of its own, which depends on no other module of the
+package and can be imported by any of them without the risk of a cyclic import,
+and \texttt{\_\_init\_\_.py} contains only the docstring of the package. All imports between the modules were
+rewritten as absolute imports, for instance
+\texttt{from pairwise.generator import Pairwise}. The guard
+\texttt{if \_\_name\_\_ == "\_\_main\_\_"} at the end of \texttt{main.py} was
+replaced by the module \texttt{\_\_main\_\_.py}, which calls the \gls{CLI}
+function when the tool is run as \texttt{python -m pairwise}.
+
+The restructuring also changed the names of the modules that Loguru reports in
+the log records. Before it, the records of the \gls{CLI} were attributed to
+\texttt{\_\_main\_\_}, the name under which the executed script runs, and those
+of the generator to \texttt{pairwise}. They are now attributed to
+\texttt{pairwise.cli} and \texttt{pairwise.generator}, and
+Section~\ref{sec:logging} uses the new names throughout.
+
+\subsection{Project metadata}
+\label{sec:packaging-metadata}
+The new file \texttt{pyproject.toml}, shown in Listing~\ref{lst:pyproject},
+became the single place in which the runtime dependencies of the tool are
+declared.
+%
+\begin{lstlisting}[caption={Project metadata in \texttt{pyproject.toml} (abridged).},label={lst:pyproject}]
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pairwise"
+version = "0.1.0"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [
+    { name = "Jakub Urban", email = "jaurban@redhat.com" },
+    { name = "Alex Zgabur", email = "azgabur@redhat.com" },
+]
+requires-python = ">=3.10"
+dependencies = ["click", "loguru", "pyyaml"]
+
+[project.scripts]
+pairwise = "pairwise.cli:main"
+\end{lstlisting}
+%
+Setuptools, the long-established build backend maintained under the \gls{PyPA},
+was chosen, since the project, which consists of pure Python modules only,
+requires none of the features specific to the alternative backends. The
+licence is declared by an \gls{SPDX} expression together with the path of the
+licence file, as specified by PEP~639~\cite{pep639}, which setuptools supports
+from version~77. Both Urban, the author of the original
+implementation~\cite{Urban2024thesis}, and the author of this thesis are
+listed as authors. The lowest supported version of Python is~3.10, the lowest
+version supported by the current releases of the dependencies. The entry point
+\texttt{pairwise.cli:main} makes the installer create the command
+\texttt{pairwise}, which invokes the function \texttt{main} of the module
+\texttt{pairwise.cli}.
+
+\subsection{Development environment}
+\label{sec:packaging-pipenv}
+The \texttt{Pipfile} no longer lists the runtime dependencies, nor does it
+declare the script. Instead, its \texttt{[packages]} section contains the
+project itself, installed in the editable mode:
+%
+\begin{lstlisting}[caption={Installation of the project in the \texttt{Pipfile}.},label={lst:pipfile}]
+[packages]
+pairwise = {file = ".", editable = true}
+\end{lstlisting}
+%
+Pipenv~\cite{pipenv} resolves the dependencies declared in
+\texttt{pyproject.toml}, and the installation creates the command
+\texttt{pairwise} in the virtual environment. The editable mode makes the
+installed package refer to the source tree, so changes to the source code take
+effect without reinstallation~\cite{setuptools-development-mode}. The command
+\texttt{pipenv run pairwise}, used throughout this thesis, therefore continues to
+work unchanged, now from any working directory, and the requirement to start
+the tool from the root of the repository, stated in the \texttt{README}, was
+dropped. The library \texttt{pytest}, which the tool does not need at run time,
+was moved into the \texttt{[dev-packages]} section together with the other
+development tools.
+
+\subsection{Container image}
+\label{sec:packaging-container}
+The \texttt{Containerfile} described in Section~\ref{sec:containerfile} copied
+the directory \texttt{main} into the image, installed the dependencies by an
+explicit list and executed \texttt{main.py} by its path. It was changed to
+install the tool as a package, as shown in
+Listing~\ref{lst:containerfile-package}.
+%
+\begin{lstlisting}[caption={Containerfile installing the tool as a package (labels omitted).},label={lst:containerfile-package}]
+FROM registry.access.redhat.com/ubi10/python-314-minimal:latest
+
+COPY --chown=1001:0 pyproject.toml README.md LICENSE /tmp/pairwise/
+COPY --chown=1001:0 src/ /tmp/pairwise/src/
+RUN pip install --no-cache-dir /tmp/pairwise && rm -rf /tmp/pairwise
+
+ENTRYPOINT ["pairwise"]
+CMD ["--help"]
+\end{lstlisting}
+%
+Only the files needed to build the package are copied into the image:
+\texttt{pyproject.toml}, the source code, and the files \texttt{README.md} and
+\texttt{LICENSE} that \texttt{pyproject.toml} references. The \texttt{pip}
+installer builds the package, installs it together with its declared
+dependencies into the virtual environment of the base image, and creates the command \texttt{pairwise}, which serves as the
+entrypoint. The source tree is removed in the same instruction, so it does not
+remain in the image layer, and the list of dependencies is no longer duplicated
+in the \texttt{Containerfile}.
+
+The option \texttt{-{}-chown=1001:0} is required by the unprivileged user under
+which the instructions of the base image are executed
+(Section~\ref{sec:container-base-image}). Files copied by the instruction
+\texttt{COPY} are owned by the user \texttt{root} by default, whereas during
+the build setuptools writes intermediate files, such as the metadata directory
+\texttt{pairwise.egg-info}, into the source tree. Without the option, the build
+fails because the user with \gls{UID}~1001 cannot write into the copied
+directory; this was verified by building the image without it. The group~0
+follows the OpenShift convention described in
+Section~\ref{sec:container-base-image}. The original \texttt{Containerfile} did
+not need the option, because nothing was written into the copied directory, and
+the dependencies were installed into the virtual environment, which the
+unprivileged user already owns.
+
+\subsection{Tests and verification}
+\label{sec:packaging-tests}
+The tests import the modules from the installed package, for instance
+\texttt{from pairwise.cli import main}, and the insertion of the directory
+\texttt{main} into the module search path was removed from
+\texttt{conftest.py}. Since the src layout makes the package importable only
+after its installation, the tests now exercise the same copy of the code as the
+command \texttt{pairwise}.
+
+The restructuring revealed that the target of the linter Pylint in the
+\texttt{Makefile}, the pattern \texttt{./**/*.py}, matches files only one
+directory below the root, because the shell Bash does not expand
+\texttt{**} recursively by default. After the move, the pattern matched only the
+tests, and the linter would have silently skipped the whole package. The target
+was changed to name the directories \texttt{src} and \texttt{tests} explicitly.
+
+All 68 tests pass and the linters report no issues. In addition, the command
+\texttt{pairwise} was verified to start from a directory outside the
+repository, the tool was verified to run as \texttt{python -m pairwise}, and the
+container image was verified to build and to generate configurations. The test
+suite, however, still invokes the command in-process, so a defect in the entry
+point, such as the one described in Section~\ref{sec:packaging-defect}, would
+again escape it. The end-to-end test recommended in
+Section~\ref{sec:tsi-validity} remains future work.
+
 \chapter{Test automation}
 \label{ch:test-automation}
 Into into chapter
@@ -1275,11 +1582,16 @@ Into into chapter
 Example of generated configurations and tekton pipeline runs for single release of Kuadrant.
 
 \chapter{Future work}
+\label{ch:future-work}
 GUI
 
 Redefinition of the required shares in kinds containing a zero-weight value and
 correction of its handling in the ratio check
 (Section~\ref{sec:logging-zero-weight}).
+
+An end-to-end test that starts the installed command \texttt{pairwise} in a
+separate process, so that defects in the entry point are detected by the test
+suite (Sections~\ref{sec:tsi-validity} and~\ref{sec:packaging-tests}).
 
 \chapter*{Conclusion}
 \addcontentsline{toc}{chapter}{Conclusion}
