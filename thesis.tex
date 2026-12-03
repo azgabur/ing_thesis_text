@@ -128,21 +128,21 @@ Section~\ref{sec:goal} states the goal of the thesis.
 
 \section{Kuadrant project}
 \label{sec:kuadrant}
-Kuadrant is an open-source project that combines the Kubernetes Gateway
-\gls{API} with gateway providers, such as Istio and Envoy Gateway, in order to
+Kuadrant is an open-source project that uses the Kubernetes Gateway API
+with Istio or Envoy Gateway provider, in order to
 enhance application connectivity. It enables platform engineers and application
-developers to connect, secure and protect their services and infrastructure
-across multiple clusters by means of policies for \gls{TLS}, \gls{DNS},
-application authentication and authorisation, and rate
+developers to connect and secure their services and infrastructure
+across multiple clusters by means of policy attachment to Gateway API resources
+for \gls{TLS}, \gls{DNS}, application authentication, authorisation, and rate
 limiting~\cite{kuadrant-docs}. The project was accepted into the \gls{CNCF} at
 the sandbox maturity level in June 2024~\cite{cncf-kuadrant}.
 
 Gateway \gls{API} is an official Kubernetes project of the SIG Network group,
-focused on routing of traffic at layers~4 and~7. Its resources model the
-organisational roles that use and configure service networking in Kubernetes. A
-\texttt{Gateway} defines a point of access at which traffic can be routed, its
-\texttt{GatewayClass} describes the kind of gateway controller that handles the
-traffic, and routing resources such as \texttt{HTTPRoute} are attached to a
+focused on routing of traffic at layers~4 and~7. Its resources are layerd so differnt 
+organisational roles can use and configure service networking in Kubernetes on different levels. A
+\texttt{Gateway} resource defines a point of access at which traffic can be routed, its
+\texttt{GatewayClass} resource describes the kind of gateway controller that handles the
+traffic. Routing resources such as \texttt{HTTPRoute} are attached to a
 \texttt{Gateway} and carry most of the routing
 configuration~\cite{gateway-api}. The traffic itself is handled by the
 implementation of a gateway provider, which in the case of both Istio and Envoy
@@ -156,10 +156,10 @@ in the path of the requests~\cite{kuadrant-architecture}:
 %
 \begin{itemize}
   \item \textbf{Control plane.} The Kuadrant Operator installs the other
-        components and exposes the policies \texttt{AuthPolicy},
-        \texttt{RateLimitPolicy}, \texttt{DNSPolicy} and \texttt{TLSPolicy}. The
+        components and exposes the policies such as \texttt{AuthPolicy},
+        \texttt{RateLimitPolicy}, \texttt{DNSPolicy} or \texttt{TLSPolicy}. The
         Authorino and Limitador operators deploy and configure the
-        corresponding components of the data plane. cert-manager manages the
+        corresponding components of the data plane. Cert-manager operator manages the
         \gls{TLS} certificates of the Gateways, which the Kuadrant Operator
         requests in response to a \texttt{TLSPolicy}. The DNS Operator applies
         the \gls{DNS} records configured by a \texttt{DNSPolicy} to a \gls{DNS}
@@ -177,14 +177,14 @@ instance with \texttt{TelemetryPolicy} and with \texttt{TokenRateLimitPolicy}
 for token-based rate limiting~\cite{kuadrant-docs}.
 
 Kuadrant therefore does not operate on its own, but on top of components that
-it does not develop. Gateway \gls{API} is required, and the authentication and
+it do not develop. Gateway \gls{API} is required, and the authentication and
 rate limiting policies depend on the gateway provider, Istio or Envoy Gateway,
 through whose control plane Kuadrant configures Envoy~\cite{kuadrant-architecture}.
 \texttt{DNSPolicy} requires a \gls{DNS} provider. The DNS Operator supports
 Amazon Route~53, Google Cloud \gls{DNS}, Azure \gls{DNS} and CoreDNS, the last
-of which, unlike the cloud providers, has to be configured with zones and name
-servers rather than with credentials only~\cite{kuadrant-dns-providers}. In a
-multi-cluster deployment, each cluster runs its own instance of Kuadrant, and
+of which, unlike the cloud providers, is a on-prem authoritative dns server and
+has to be configured with zones and delegation rather than with credentials only~\cite{kuadrant-dns-providers}.
+In a multi-cluster deployment, each cluster runs its own instance of Kuadrant, and
 the instances cooperate through a shared \gls{DNS} zone and, for global rate
 limiting, by connecting every instance of Limitador to a shared data store that
 uses the Redis protocol~\cite{kuadrant-architecture}. Each of these
@@ -199,14 +199,14 @@ pytest framework, covers the policies listed above in both single-cluster and
 multi-cluster environments, and runs against one or more clusters on which
 Kuadrant has already been deployed. It is also distributed as a container
 image, and the tests whose configuration is not supplied are
-skipped~\cite{kuadrant-testsuite}. The test suite thus presupposes a prepared
+skipped~\cite{kuadrant-testsuite}. The test suite thus expects a prepared
 environment and does not itself determine in which environments it is
 executed. Selecting these environments and executing the suite in each of them
 is the problem addressed by this thesis.
 
 Kuadrant is the upstream community project of Red Hat Connectivity Link, a
 product based on Kuadrant~\cite{rhcl-press-release}. This thesis is concerned
-with the upstream project; the product is referred to only as the source of the
+with the upstream project and the product is referrenced only as the source of the
 supported matrix in Section~\ref{sec:kuadrant-matrix}.
 
 \section{Automated matrix testing}
@@ -216,7 +216,7 @@ different configurations, which may comprise combinations of hardware,
 software, operating systems, network environments and other system
 parameters~\cite[p.~10]{Urban2024thesis}. In the terms of the \gls{ISTQB}
 Foundation Level syllabus, it concerns compatibility and portability, two of
-the non-functional quality characteristics classified by ISO/IEC~25010, and,
+the non-functional quality characteristics classified by ISO/IEC~25010, and 
 like other non-functional testing, it may require a very specific test
 environment~\cite[p.~28]{istqb-ctfl-v4}. Configuration testing is also part of
 maintenance: the syllabus lists upgrades and migrations of the operational
@@ -229,11 +229,11 @@ The configurations to be tested are commonly recorded in a \emph{testing
 matrix}, a table whose columns correspond to the configurable units of the
 system and whose rows correspond to individual
 configurations~\cite[pp.~3, 11]{Urban2024thesis}. In the terminology introduced
-in Section~\ref{sec:pairwise-theory}, the columns are parameter kinds and the
-cells hold their values. The \emph{full} matrix contains every possible
+in Section~\ref{sec:pairwise-theory}, the columns are parameter \textbf{kinds} and the
+cells hold their values. A \emph{full matrix} contains every possible
 combination of values.
 
-The full matrix, however, cannot be tested. The second of the seven testing
+The \emph{full matrix}, however, cannot be tested. The second of the seven testing
 principles of the \gls{ISTQB} syllabus states that exhaustive testing is
 impossible: testing everything is not feasible except in trivial cases, and
 test techniques, test case prioritisation and risk-based testing should be used
@@ -242,15 +242,15 @@ testing, the reason is particularly tangible. The size of the full matrix is the
 product of the numbers of values of all configurable units, so that every
 further unit multiplies it~\cite[p.~2]{Urban2024thesis}, and every single
 configuration is expensive to test, because a cluster has to be provisioned,
-the product and its dependencies installed, and the test suite executed. For
-the 3scale product, Urban reports that the deployment of a cluster with one
+the product and its dependencies installed, the test suite executed, and the test results analyzed.
+For the 3scale product (which was focus of Urban's thesis), Urban reports that the deployment of a cluster with one
 configuration took about one hour and the subsequent tests four to five hours,
 so that even with parallel work only three to four configurations could be
-tested in a working day~\cite[pp.~2--3]{Urban2024thesis}. The configurations
-were selected randomly or on the basis of experience from previous test
-cycles, which risked insufficient testing of the
-product~\cite[p.~3]{Urban2024thesis}. A systematic selection by means of
-combinatorial testing is the subject of Chapter~\ref{ch:pairwise}.
+tested in a working day~\cite[pp.~2--3]{Urban2024thesis}. For Kuadrant the timings are simillar, but
+with additional need of deploying pair of clusters to properly test Kuadrant's multicluster scenarios.
+The configurations for Kuadrant testing were selected mainly around Openshift version kind as it has 
+most values (8), while other kinds were usually set to just one parameter, which risked insufficient testing of the
+product. A systematic selection by means of combinatorial testing is the subject of Chapter~\ref{ch:pairwise}.
 
 A systematically selected matrix still has to be executed, configuration by
 configuration and release by release. The \gls{ISTQB} syllabus lists the
@@ -281,7 +281,8 @@ delivery pipeline built on \gls{CI} and \gls{CD} reduces the need for
 repetitive manual testing. It also names the costs: the delivery pipeline must
 be defined and established, the \gls{CI}/\gls{CD} tools must be introduced and
 maintained, and test automation requires additional resources and may be
-difficult to establish and maintain~\cite[pp.~25--26]{istqb-ctfl-v4}.
+difficult to establish and maintain~\cite[pp.~25--26]{istqb-ctfl-v4}. In Kuadrant project these 
+automated \gls{CI}/\gls{CD} tools are developed as Tekton pipelines.
 
 In this thesis, \emph{automated matrix testing} denotes a process in which
 %
@@ -302,12 +303,8 @@ As an upstream community project, Kuadrant does not publish a supported matrix.
 Its downstream product, Red Hat Connectivity Link, does: the article
 \enquote{Supported Configurations for Red Hat Connectivity Link} lists, for each
 release of the product, the platforms, operators and external services with
-which the product is supported~\cite{rhcl-supported-configs}. The article is
-no longer maintained and covers the releases up to 1.4; it is nevertheless the
-most complete published overview of the environments in which the code of
-Kuadrant is deployed, and it serves as the source of the matrix in this thesis.
-Table~\ref{tab:rhcl-matrix} summarises it for release~1.4, the latest release
-it describes.
+which the product is supported~\cite{rhcl-supported-configs}. 
+Table~\ref{tab:rhcl-matrix} summarises it for release~1.4.
 
 \begin{table}[htbp]
   \centering
@@ -339,7 +336,7 @@ it describes.
 \end{table}
 
 The article requires OpenShift Service Mesh as the Gateway \gls{API} provider.
-A footnote, however, adds that on OpenShift~4.19 a separate installation of the
+A footnote, however, adds that since OpenShift~4.19 a separate installation of the
 service mesh is not required, because Gateway \gls{API} is provided by OpenShift
 itself~\cite{rhcl-supported-configs}. The Gateway \gls{API} provider can
 therefore be either the OpenShift Service Mesh operator or the implementation
@@ -358,7 +355,7 @@ $8 \cdot 2 \cdot 2 \cdot 4 \cdot 3 = 384$ configurations.
     Kind & Values & Origin in the matrix \\
     \hline
     \texttt{OCP} & \texttt{rosa}, \texttt{osd}, \texttt{gcp}, \texttt{aro},
-      \texttt{4.20}, \texttt{4.21}, \texttt{4.22}, \texttt{5.0}
+      \texttt{4.19}, \texttt{4.20}, \texttt{4.21}, \texttt{4.22}
       & OpenShift platforms and versions \\
     \texttt{arch} & \texttt{amd64}, \texttt{arm64} & chipset architectures \\
     \texttt{istioProvider} & \texttt{ossm3}, \texttt{ocp}
@@ -373,13 +370,16 @@ $8 \cdot 2 \cdot 2 \cdot 4 \cdot 3 = 384$ configurations.
   \label{tab:kuadrant-spec}
 \end{table}
 
+!!TODO!! arm is not supported on OSD and ROSA, matrix needs refactor. removing infeasible configurations
+from a generated matrix afterwards is no remedy, since valid pairs covered only
+by the removed configurations would remain untested~\cite[pp.~1--2]{prow2015}.
+
+
 The kind \texttt{OCP} merges the platform and its version into a single kind.
 Its values are the managed offerings Red Hat OpenShift Service on AWS
 (\texttt{rosa}), OpenShift Dedicated (\texttt{osd}) and Azure Red Hat OpenShift
 (\texttt{aro}), an OpenShift cluster on Google Cloud Platform (\texttt{gcp}), and
-selected versions of the self-managed OpenShift Container Platform. Compared
-with release~1.4, version~4.19 is omitted and version~5.0 is added, since the
-specification targets the releases under development. The kind \texttt{arch}
+selected versions of the self-managed OpenShift Container Platform. The kind \texttt{arch}
 uses the names \texttt{amd64} and \texttt{arm64} of the container ecosystem for
 the architectures x86\_64 and aarch64. The kind \texttt{istioProvider}
 distinguishes the two Gateway \gls{API} providers described above, the
@@ -388,26 +388,10 @@ built into OpenShift (\texttt{ocp}). The kind \texttt{dnsProvider} contains the
 three cloud \gls{DNS} providers of the matrix and, in addition, CoreDNS, which
 the upstream project supports~\cite{kuadrant-dns-providers} although the
 product matrix does not list it. The kind \texttt{redisDb} contains Redis,
-Valkey and Dragonfly; Amazon ElastiCache is not included. The values denote
-components rather than versions, apart from the versions of OpenShift. The
-versions of cert-manager and Keycloak and the cloud providers are not
-represented as separate kinds.
+Valkey and Dragonfly; Amazon ElastiCache is not included as its functionality covered by the other three databases. 
+The values denote components rather than versions as at release time the components are tested with the latest version only.
 
-The matrix also contains dependencies between kinds that the specification
-cannot express. Azure Red Hat OpenShift is supported with only two of the four
-versions, the architecture is specified only for OpenShift Container Platform,
-and before OpenShift~4.19 the Gateway \gls{API} implementation built into
-OpenShift was not available~\cite{rhcl-supported-configs}. Merging the platform
-and the version into the kind \texttt{OCP} avoids the first dependency, because
-the managed platforms carry no version, at the price that the versions of the
-managed platforms are not varied at all. The third dependency does not arise,
-since all versions in the specification are newer than~4.19. The second,
-however, remains: the generator combines the value \texttt{arm64} with every
-platform, although the matrix specifies the architecture only for OpenShift
-Container Platform. The generator does not support constraints
-(Section~\ref{sec:existing-solution}), and removing infeasible configurations
-from a generated matrix afterwards is no remedy, since valid pairs covered only
-by the removed configurations would remain untested~\cite[pp.~1--2]{prow2015}.
+!!TODO!! Better explain the OCP parameter and managed openshifts. Also mention upgrades!
 
 \subsection{Comparison with the 3scale matrix}
 \label{sec:matrix-comparison}
@@ -538,14 +522,8 @@ generation and execution of a testing matrix for the Kuadrant project. The goal
 comprises the following tasks:
 %
 \begin{enumerate}
-  \item to analyse the suitability of the existing pairwise generator developed
-        by Urban~\cite{Urban2024thesis} for the matrix of Kuadrant
-        (Section~\ref{sec:existing-solution});
   \item to implement the missing functionality and to modernise the codebase
         of the generator (Chapter~\ref{ch:generator});
-  \item to adapt the specification of parameters to the requirements and the
-        size of the matrix of Kuadrant (Section~\ref{sec:kuadrant-matrix} and
-        Chapter~\ref{ch:generator});
   \item to integrate the generator with the existing test automation tools, so
         that the generated configurations are executed automatically
         (Chapter~\ref{ch:test-automation});
