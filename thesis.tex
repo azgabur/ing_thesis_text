@@ -188,6 +188,36 @@ required pair occurs together in at least one configuration:
   \exists\, c \in \mathcal{C} \;:\; p \subseteq c .
 \end{equation}
 
+The saving achieved by pairwise testing grows with the number of kinds. The full
+combinatorial matrix contains $\prod_{i=1}^{n} |D(K_i)|$ configurations, so
+every additional kind multiplies its size. A pairwise matrix, on the other hand,
+is bounded from below by the product $|D(K_a)| \cdot |D(K_b)|$ of the two
+largest domains: every configuration assigns exactly one value to each kind and
+therefore covers exactly one of the pairs formed by the kinds $K_a$ and $K_b$,
+all of which are required by Equation~\eqref{eq:coverage}. Further kinds thus
+enlarge the pairwise matrix only slightly. Figure~\ref{fig:reduction} shows
+both sizes for 300 randomly generated specifications with three to eight kinds
+of two to six values each, measured on the generator improved in this work
+(the measurement is described in Section~\ref{sec:third-step-measurement}). The
+largest of these specifications has a full matrix of 233,280 configurations,
+whereas its pairwise matrix contains only 51. The median reduction amounts to
+$97.0\%$, and every specification whose full matrix exceeds $10^4$
+configurations is reduced by more than $99.5\%$. The saving is smallest for the
+smallest specifications, where the full matrix consists of only a few tens of
+configurations; the lowest observed reduction is $45.8\%$.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.85\textwidth]{figures/reduction.pdf}
+  \caption{Size of the pairwise matrix compared with the size of the full
+    combinatorial matrix for 300 random specifications, both axes logarithmic.
+    The dashed line marks the size of the full matrix, so the vertical distance
+    of a point below it gives the reduction factor. The points of the original
+    implementation (commit \texttt{3088ef9}) and of the current one, compared in
+    Section~\ref{sec:third-step}, almost coincide.}
+  \label{fig:reduction}
+\end{figure}
+
 \chapter{Improvements to generator}
 \section{Analysis of existing solution (jurban work)}
 \label{sec:existing-solution}
@@ -261,7 +291,8 @@ generation never adds any value. \texttt{add\_any\_triplet} calls
 \texttt{add\_triplet} with exactly the same arguments as step~1, immediately
 after that call has failed, and nothing in between changes the configuration,
 so the call cannot succeed. In effect, only steps 1, 2 and 4 are performed.
-Similarly, the fallback branch after the loop that selects the main value is
+This defect has since been corrected, as described in
+Section~\ref{sec:third-step}. Similarly, the fallback branch after the loop that selects the main value is
 unreachable, and it contains a leftover debugging \texttt{print}. Second, an
 input with a single kind has no pairs to cover, and the tool fails on it with an
 unhandled \texttt{KeyError} instead of producing configurations or rejecting
@@ -1570,6 +1601,159 @@ point, such as the one described in Section~\ref{sec:packaging-defect}, would
 again escape it. The end-to-end test recommended in
 Section~\ref{sec:tsi-validity} remains future work.
 
+\section{Correction of the third generation step}
+\label{sec:third-step}
+Section~\ref{sec:existing-solution} noted that the third step of the generation
+algorithm never adds any value. This section establishes the behaviour that
+Urban intended, describes the correction, and evaluates its effect on the size
+of the generated matrices and on the duration of the generation.
+
+\subsection{Intended behaviour}
+\label{sec:third-step-intent}
+Urban describes the third step as a search for three values $B$, $C$ and $D$
+whose pairs $(B,C)$, $(C,D)$ and $(B,D)$ are all uncovered; such a triplet is
+added to the configuration and its pairs are removed from the list of uncovered
+pairs~\cite[p.~26]{Urban2024thesis}. The flowchart of the generation
+algorithm contains the same condition as a separate decision between the second
+and the fourth step, and it imposes no condition on the pairs of these values
+with the main value $A$~\cite[p.~27]{Urban2024thesis}. When a configuration is
+not complete, the steps are repeated with the most frequent value of a kind that
+is not yet represented as the new main value~\cite[p.~26]{Urban2024thesis}. The
+third step is thus intended for the situation in which the current main value
+has no uncovered pair left with the unassigned kinds, but the unassigned kinds
+still have uncovered pairs among themselves.
+
+The documentation comment of the method \texttt{\_add\_any\_triplet} states the
+same intention. Its body iterates over the candidate values $B$ and, after a
+successful call, assigns the candidate to the configuration, which is consistent
+only with a search started from $B$. The call, however, passes the main value
+$A$ to \texttt{\_add\_triplet} instead of the candidate. The defect is present
+in the first commit of the repository and therefore in the original
+implementation. Replacing the argument alone does not correct it:
+\texttt{\_add\_triplet} delegates to \texttt{\_find\_triplet}, which requires
+every value already present in the configuration, the main value included, to
+form uncovered pairs with $C$ and $D$. If the pairs $(A,C)$, $(A,D)$ and $(C,D)$
+are uncovered, however, the first step has already selected $C$ and $D$. The
+amended call can therefore never succeed where the first step failed, which was
+confirmed on 300 random specifications, none of which reached a successful
+third step. The third step as designed by Urban requires a search of its own.
+
+\subsection{Correction}
+\label{sec:third-step-correction}
+The method \texttt{\_add\_any\_triplet} was reimplemented according to the
+description above. It first collects the candidate values, that is, the values
+of the kinds that are not yet assigned in the configuration, excluding the
+current main value. The candidates keep the order used by the first two steps,
+by the number of uncovered pairs in which they occur. The method then searches
+in this order for the first triplet $B$, $C$, $D$ whose three pairs are all
+uncovered and assigns the three values to their kinds. No condition is imposed
+on the main value. Since an uncovered pair always joins values of two distinct
+kinds, the three values belong to three distinct kinds, and since only
+unassigned kinds are filled, every successful call reduces the number of
+unassigned kinds by three and the construction of a configuration terminates.
+The step can succeed only while uncovered pairs remain, so it affects the
+pairwise part of the generation and never the prioritisation.
+
+\subsection{Measurement}
+\label{sec:third-step-measurement}
+A greedy heuristic offers no guarantee that a more complete set of steps yields
+smaller matrices, so the effect of the correction had to be measured. For this
+purpose, the repository was extended with the tool \texttt{perf/measure.py},
+which is started by the target \texttt{make perf}. The tool calls the class
+\texttt{Pairwise} directly, without the command-line interface, on randomly
+generated specifications. By default, it generates 300 specifications from the
+seed zero, each with three to eight kinds of two to six values, and without
+weights, so that prioritisation aims at equal shares of the values of each kind
+within the default margin of $0.05$. The number of specifications, the seed and
+both ranges can be changed by options.
+
+Each specification is processed twice. The first run calls the method
+\texttt{\_generate\_configuration} until no uncovered pair remains and thus
+measures only the pairwise part of the generation. The second run calls
+\texttt{generate\_configurations}, which also includes the prioritisation and
+corresponds to an invocation of the command. For both runs, the tool records the
+number of configurations and the duration, together with the number of required
+pairs, the size of the full matrix, and the lower bound on the size of the
+pairwise matrix derived in Section~\ref{sec:pairwise-theory}. The results are
+written to \gls{CSV} files and plotted in the \gls{SVG} and \gls{PDF} formats.
+
+To quantify the effect of a change, the tool also loads the generator from
+another commit of the repository, given by the option
+\texttt{-{}-diff-commit}, and processes the same specifications with it. By
+default, this is the commit \texttt{3088ef9}, which contains the original
+implementation. Section~\ref{sec:logging-zero-weight} established that, apart
+from the third step, the generator differs from this version only in the output
+of the configurations and in logging, so the comparison isolates the
+correction.
+
+\subsection{Results}
+\label{sec:third-step-results}
+Table~\ref{tab:third-step} summarises the measurement. The average size of the
+pairwise matrix is the same for both implementations, both reach the lower bound
+for the same number of specifications, and their average distance from it is
+identical. For the complete generation, the average size grows by less than a
+tenth of a configuration, and no run of either implementation ends because no
+further unique configuration could be found.
+
+\begin{table}[h]
+  \centering
+  \begin{tabular}{lcc}
+    \hline
+    Metric & Original & Corrected \\
+    \hline
+    Mean size of the pairwise matrix              & $30.58$ & $30.58$ \\
+    Mean ratio of the size to the lower bound     & $1.115$ & $1.115$ \\
+    Specifications reaching the lower bound       & $107$   & $107$   \\
+    Mean size of the complete matrix              & $32.57$ & $32.65$ \\
+    Total duration of the complete generation     & $20.0$\,s & $6.4$\,s \\
+    \hline
+  \end{tabular}
+  \caption{Comparison of the original implementation (commit \texttt{3088ef9})
+    and the corrected one on 300 random specifications.}
+  \label{tab:third-step}
+\end{table}
+
+Figure~\ref{fig:difference} compares the implementations specification by
+specification. In the pairwise part of the generation, 293 of the 300
+specifications yield matrices with the same number of configurations. The
+corrected implementation produces a smaller matrix for two specifications, by
+one and two configurations, and a larger one for five specifications, by one
+configuration each. The total number of configurations grows by two, that is,
+by $0.02\%$, and no single matrix changes by more than $4.2\%$. In the complete
+generation, 294 specifications yield matrices of the same size, two are smaller
+and four larger, and the total grows by 23 configurations, that is, by
+$0.24\%$. The larger spread originates entirely in the pairwise part, since
+the third step never applies during prioritisation. A different pairwise matrix,
+which may differ in its configurations even when its size is the same, changes
+the frequencies of the values from which prioritisation starts, and balancing
+them may then require a different number of additional configurations. The
+largest such deviation concerns a single specification whose complete matrix
+grows from 49 to 65 configurations. The correction thus brings the
+implementation in line with Urban's design without a significant effect on the
+size of the generated matrices.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{figures/difference.pdf}
+  \caption{Difference in the number of configurations between the corrected
+    implementation and the original one (commit \texttt{3088ef9}) for each of
+    300 random specifications, for the pairwise part of the generation (left)
+    and for the complete generation including prioritisation (right). The
+    vertical axis, the number of specifications, is logarithmic.}
+  \label{fig:difference}
+\end{figure}
+
+The only notable effect of the correction is a shorter generation. The
+complete generation of all 300 specifications takes approximately three times
+less time with the corrected implementation, and the median speed-up of a
+single specification is $2.2$ (Figure~\ref{fig:runtime} in
+Appendix~\ref{ch:measurements}). The original third step repeated the full
+search of the first step once for every candidate value, every time without
+success, whereas the corrected step examines only the values of the unassigned
+kinds. The durations were measured on a single workstation and depend on the
+hardware, so only their ratio is meaningful. The remaining figures produced by
+the tool are presented in Appendix~\ref{ch:measurements}.
+
 \chapter{Test automation}
 \label{ch:test-automation}
 Into into chapter
@@ -1602,6 +1786,59 @@ ISTQB® Certified Tester Foundation Level: A Self-Study Guide Syllabus v4.0
 
 
 \appendix
+\chapter{Measurements of the generator}
+\label{ch:measurements}
+This appendix contains the remaining figures produced by the measurement tool
+described in Section~\ref{sec:third-step-measurement}. All of them are based on
+the same 300 random specifications with three to eight kinds of two to six
+values, processed by the original implementation (commit \texttt{3088ef9}) and
+by the current one.
+
+Figure~\ref{fig:growth} shows the size of the full matrix and of the pairwise
+matrix depending on the number of kinds. While the median size of the full
+matrix grows from 50 configurations for three kinds to 42,336 for eight kinds,
+the median size of the pairwise matrix grows only from 21 to 40, and the
+curves of the two implementations overlap.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.85\textwidth]{figures/growth.pdf}
+  \caption{Median size of the full matrix and of the pairwise matrix by the
+    number of kinds; the bands cover the middle $50\%$ of the specifications.
+    The vertical axis is logarithmic.}
+  \label{fig:growth}
+\end{figure}
+
+Figure~\ref{fig:lower-bound} relates the size of the pairwise matrix to its
+lower bound, the product of the sizes of the two largest kinds
+(Section~\ref{sec:pairwise-theory}). Both implementations reach the bound for
+107 of the 300 specifications, most of them with three or four kinds, and the
+ratio grows with the number of kinds, up to $1.6$ in the worst observed case.
+The distributions of the two implementations are nearly identical.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.85\textwidth]{figures/lower_bound.pdf}
+  \caption{Ratio of the size of the pairwise matrix to its lower bound, grouped
+    by the number of kinds. The boxes span the middle $50\%$ of the
+    specifications, the white line marks the median and the dashed line the
+    lower bound.}
+  \label{fig:lower-bound}
+\end{figure}
+
+Figure~\ref{fig:runtime} shows the duration of the complete generation
+depending on the number of required pairs. The duration grows with the number
+of pairs for both implementations, and the corrected implementation is faster
+for 299 of the 300 specifications.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.85\textwidth]{figures/runtime.pdf}
+  \caption{Duration of the complete generation, including prioritisation, by
+    the number of required pairs. Both axes are logarithmic.}
+  \label{fig:runtime}
+\end{figure}
+
 \chapter{Electronic appendix}
 \label{ch:e_appendix}
 Electronic appendix of this thesis contains:

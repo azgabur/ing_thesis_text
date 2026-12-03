@@ -12,7 +12,7 @@ USER_ARGS := --user $(shell id -u):$(shell id -g) -e HOME=/tmp
 endif
 
 SOURCES := thesis.tex thesis-terms-abbrs.tex thesis.bib latexmkrc fithesis4.cls \
-           $(shell find fithesis -type f) $(wildcard markdown.*)
+           $(shell find fithesis -type f) $(wildcard markdown.*) $(wildcard figures/*)
 
 .PHONY: all clean
 
