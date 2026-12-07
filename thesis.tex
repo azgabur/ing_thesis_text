@@ -101,6 +101,8 @@
 \usepackage{svg} %% for svg figures
 \usepackage{enumerate} %% for better enumeration lists
 \usepackage{array} %% column formatting in tables
+\usepackage{tikz} %% diagrams
+\usetikzlibrary{positioning,calc,fit,arrows.meta}
 \begin{document}
 %% Uncomment the following lines (by removing the %% at the beginning)
 %% and to print out List of Abbreviations and/or Glossary in your
@@ -2588,11 +2590,565 @@ skipped test.
 
 \chapter{Test automation}
 \label{ch:test-automation}
-Into into chapter
+Chapter~\ref{ch:pairwise} reduced the matrix of Kuadrant to a feasible number
+of configurations, and Chapter~\ref{ch:generator} turned the generator into a
+tool that can be run unattended. This chapter is about executing the generated
+configurations. Section~\ref{sec:cicd} introduces continuous integration,
+continuous delivery and the pipelines that implement them, and relates them to
+test automation as described by the \gls{ISTQB} syllabus.
+Section~\ref{sec:tekton} describes Tekton, the Kubernetes-native framework in
+which the pipelines of the Kuadrant project are written.
+Section~\ref{sec:kuadrant-pipelines} describes how the Kuadrant quality
+engineering team uses these pipelines to provision clusters, deploy Kuadrant,
+run the test suite and collect its results, and identifies what is missing for
+the automated matrix testing defined in Section~\ref{sec:matrix-testing}.
+Section~\ref{sec:generator-tekton} then integrates the generator with these
+pipelines.
+
 \section{CI/CD pipelines in general}
+\label{sec:cicd}
+\emph{Continuous integration} is a software development practice in which each
+member of a team merges their changes into a shared codebase together with the
+changes of their colleagues at least daily, and every such integration is
+verified by an automated build, including tests, to detect integration errors as
+quickly as possible~\cite{fowler-ci}. Fowler describes the practice through a
+set of habits, among them keeping everything in a version-controlled mainline,
+automating the build, making the build self-testing, triggering a build on every
+push to the mainline, fixing broken builds immediately, keeping the build fast,
+testing in a clone of the production environment and automating
+deployment~\cite{fowler-ci}. \emph{Continuous delivery} extends continuous
+integration to the whole path to production: its aim is that the product is
+always in a state in which the latest build can be released, so that a release
+becomes a business decision rather than a technical undertaking. It must be
+distinguished from \emph{continuous deployment}, in which every change that
+passes the pipeline is released automatically; continuous delivery only ensures
+that this is possible~\cite{fowler-ci}. Because the two practices are usually
+applied together, they are commonly referred to as \gls{CI}/\gls{CD}.
+
+The \gls{ISTQB} syllabus discusses \gls{CI} and \gls{CD} in the context of
+DevOps, an organisational approach that aims to make development, including
+testing, and operations work together towards common goals. DevOps promotes team
+autonomy, fast feedback, integrated toolchains and technical practices such as
+\gls{CI} and \gls{CD}, which enable teams to build, test and release
+high-quality code faster through a \emph{DevOps delivery
+pipeline}~\cite[p.~25]{istqb-ctfl-v4}. Continuous integration, continuous
+delivery, continuous deployment and the associated testing are typically
+implemented as part of such an automated pipeline, which normally also includes
+automated configuration management~\cite[p.~55]{istqb-ctfl-v4}. Regression
+testing is singled out as a strong candidate for automation: regression test
+suites are run many times, the number of their test cases grows with each
+release, and where \gls{CI} is used, automated regression tests should be part of
+it~\cite[p.~29]{istqb-ctfl-v4}. Among the categories of tools that support
+testing, the syllabus lists DevOps tools, which support the delivery pipeline,
+workflow tracking, automated builds and \gls{CI}/\gls{CD}, and tools supporting
+scalability and deployment standardisation, such as virtual machines and
+containerisation tools~\cite[p.~58]{istqb-ctfl-v4}. The benefits and costs of
+test automation and of a delivery pipeline listed by the syllabus were already
+summarised in Section~\ref{sec:matrix-testing}.
+
+A \emph{pipeline} in this sense is an automated sequence of stages, typically
+building the software, testing it and deploying it, each of which consumes the
+outputs of its predecessors. A pipeline is defined as code and kept under
+version control next to the software or in a dedicated repository, so that
+changes to the process itself are reviewed and traceable like any other change.
+A pipeline run is started by an event, for instance a push to the mainline, the
+opening of a pull request, a schedule or a manual request, and is executed by an
+agent, usually inside a container, which provides an isolated and reproducible
+environment with exactly the tools that the stage requires. The outcome of a
+run, a successful or failed status together with logs, test reports and built
+artefacts, is made visible to the team. The generator itself already follows this
+model: its acceptance workflow runs the linters and the tests on every change,
+and the image workflow builds and publishes the container image on every push to
+the \texttt{master} branch (Section~\ref{sec:container-ci}), both implemented
+with GitHub Actions~\cite{github-actions}.
+
+The testing of Kuadrant against its supported matrix, however, differs from
+this textbook case in several respects. The system under test is not built by
+the pipeline, but taken as an already released or nightly-built operator catalog
+image. A run is not triggered by a commit, but by a schedule or by an upcoming
+release. The test environment is not a short-lived container, but one or more
+OpenShift clusters that have to be provisioned, configured and deleted again,
+which takes hours and requires credentials for cloud accounts and internal
+infrastructure. And above all, the environment is itself a parameter of the
+run: the same test suite is to be executed against many different
+configurations of the matrix. The syllabus mentions continuous testing as one of
+the forms test execution can take, and lists building and verifying the test
+environment among the activities of test
+implementation~\cite[p.~19]{istqb-ctfl-v4}. In matrix testing, it is precisely
+this preparation of the environment that dominates the cost of a configuration,
+and it is therefore the part that most needs to be automated. Such pipelines are
+best run where the environments are, that is, on a Kubernetes or OpenShift
+cluster with access to the cloud accounts and secrets of the team. This is the
+purpose for which Tekton was designed.
+
+The syllabus also warns of the risks of test automation, among them the
+dependency on a tool vendor that may retire the tool or provide poor support, the
+use of open-source software that may be abandoned, and an automation tool that
+is not compatible with the development platform~\cite[p.~59]{istqb-ctfl-v4}.
+These risks are relevant to the choice of a pipeline framework, which, once the
+test process is built on top of it, is difficult to replace.
 
 \section{Tekton}
+\label{sec:tekton}
+Tekton is an open-source, cloud-native framework for building \gls{CI}/\gls{CD}
+pipelines. It runs as an extension of a Kubernetes cluster: its building blocks
+are Kubernetes custom resources, and once it is installed, pipelines are created,
+started and inspected through \texttt{kubectl} and the Kubernetes \gls{API} in
+the same way as pods and other resources~\cite{tekton-overview}. The project
+started in August 2018~\cite{cncf-tekton}. In March 2019, Google contributed
+it to the newly founded Continuous Delivery Foundation of the Linux Foundation,
+whose initial projects were Jenkins, Jenkins~X, Spinnaker and
+Tekton~\cite{cdf-launch}. On 13 March 2026, Tekton was accepted into the
+\gls{CNCF} at the incubating maturity level~\cite{cncf-tekton}. It is
+developed by a multi-vendor community including Red Hat, Google and IBM, and is
+the basis of commercial offerings such as Red Hat OpenShift Pipelines and IBM
+Cloud Continuous Delivery~\cite{cncf-tekton-incubating}. OpenShift Pipelines
+is the distribution of Tekton installed by an operator on the OpenShift clusters
+on which the Kuadrant pipelines run (Section~\ref{sec:kuadrant-pipelines}). With
+respect to the risks quoted at the end of Section~\ref{sec:cicd}, Tekton is
+thus maintained by several vendors under a neutral foundation, and since it is
+part of the platform on which Kuadrant itself runs, it is compatible with it by
+construction.
+
+The project consists of several components~\cite{tekton-overview}. Tekton
+Pipelines, the foundation of the project, provides the custom resources from
+which pipelines are assembled. Tekton Triggers instantiates pipelines in response
+to events, for example a merged pull request. The \gls{CLI} \texttt{tkn}, built
+on top of the Kubernetes \gls{CLI}, and the web-based Dashboard are used to
+start runs and observe them. The Catalog and the Hub collect reusable
+building blocks contributed by the community, the Operator installs and upgrades
+the other components, and Tekton Chains signs and records the provenance of
+artefacts built by pipelines. Only Tekton Pipelines and \texttt{tkn} are needed
+to follow the rest of this chapter.
+
+\subsection{Building blocks}
+\label{sec:tekton-building-blocks}
+Tekton Pipelines defines five basic resources~\cite{tekton-overview,
+tekton-tasks, tekton-pipelines}:
+%
+\begin{description}
+  \item[Step] a reference to a container image together with the command or
+        script to run in it. Each step invokes a specific tool on specific
+        inputs and produces specific outputs.
+  \item[Task] an ordered sequence of steps. A task is executed as a single
+        Kubernetes pod in which every step is a container. The steps run one
+        after another, in the order in which they are listed, until all of them
+        finish or the first of them fails.
+  \item[Pipeline] a set of tasks together with the order in which they are
+        executed. Every task of a pipeline runs in its own pod.
+  \item[TaskRun] an execution of a task with concrete inputs.
+  \item[PipelineRun] an execution of a pipeline with concrete inputs; it
+        creates a TaskRun for every task of the pipeline.
+\end{description}
+%
+Tasks and pipelines are therefore reusable definitions, whereas TaskRuns and
+PipelineRuns are their individual executions. In the words of the
+documentation, the task tells Tekton what to do, and the TaskRun tells it what to
+do it on~\cite{tekton-overview}. All five are namespaced Kubernetes resources
+described in \gls{YAML}, so they can be stored in Git and applied to a cluster
+like any other manifest. A PipelineRun can be created directly from a
+manifest, with the command \texttt{tkn pipeline start}, or from the OpenShift web
+console, which renders the parameters of the pipeline as a form.
+
+Because every task runs in a separate pod, tasks do not share any data by
+default~\cite{tekton-overview}. Tekton provides three mechanisms for passing
+data into and between tasks~\cite{tekton-tasks, tekton-pipelines}:
+%
+\begin{itemize}
+  \item \textbf{Parameters} are inputs of a task or pipeline of type
+        \texttt{string}, \texttt{array} or \texttt{object}, optionally with
+        default values. A pipeline passes its parameters to its tasks, and they
+        are substituted into the definitions through the syntax
+        \texttt{\$(params.<name>)}.
+  \item \textbf{Results} are small values written by a task, which other tasks
+        receive as parameters through the reference
+        \texttt{\$(tasks.\allowbreak <task>.\allowbreak results.\allowbreak <result>)}. They are meant for small
+        data such as commit hashes or names, and their size is limited to
+        4096 bytes; larger data should be passed through a workspace.
+  \item \textbf{Workspaces} are volumes, typically a persistent volume claim,
+        that a pipeline mounts into several of its tasks, so that files written
+        by one task can be read by another.
+\end{itemize}
+%
+Secrets and ConfigMaps of the namespace can moreover be mounted into steps as
+volumes or exposed as environment variables, so credentials never have to
+appear in the definition of a pipeline.
+
+\subsection{Control flow}
+\label{sec:tekton-control-flow}
+The tasks of a pipeline form a directed acyclic graph. A task waits for other
+tasks either explicitly, when they are listed in its \texttt{runAfter} field, or
+implicitly, when it consumes one of their results; tasks without any such
+dependency start simultaneously~\cite{tekton-pipelines}. Parallelism is thus
+the default, and ordering has to be declared. Several further constructs
+control the execution~\cite{tekton-pipelines}:
+%
+\begin{itemize}
+  \item \textbf{\texttt{when} expressions} guard a task with conditions on
+        parameters or results. If a condition is false, the task is skipped and
+        reported in the status of the PipelineRun. Tasks that depend on a
+        skipped task only through \texttt{runAfter} still run, whereas tasks
+        that consume its results are skipped as well.
+  \item \textbf{\texttt{finally} tasks} run after all other tasks have
+        completed, regardless of whether they succeeded or failed. They are
+        used for clean-up and reporting, and they can inspect the outcome of an
+        individual task through \texttt{\$(tasks.<task>.status)}, whose value is
+        \texttt{Succeeded}, \texttt{Failed} or \texttt{None}, the last for a
+        task that was skipped or never executed.
+  \item \textbf{\texttt{retries}} specify how many times a failed task is
+        executed again before the failure is propagated.
+  \item \textbf{\texttt{matrix}} fans a single task out into several TaskRuns,
+        one for every combination of the values of the given parameters, which
+        run in parallel~\cite{tekton-matrix}.
+\end{itemize}
+%
+The \texttt{matrix} feature deserves a remark in the context of this thesis.
+Given lists of values for several parameters, it creates a TaskRun for every
+combination of them, so that two platforms and two browsers yield four
+TaskRuns~\cite{tekton-matrix}. It is thus Tekton's built-in support for matrix
+testing, but it generates the full matrix, which for Kuadrant would mean 384
+combinations, while the number of combinations is limited to 256 by
+default~\cite{tekton-matrix}. Explicit combinations can be listed in the field
+\texttt{include} instead, which allows an externally generated set of
+configurations to be expressed. The feature is, however, still in beta and has to
+be enabled explicitly, and it fans out a single task, while a configuration of
+Kuadrant requires a whole sequence of tasks, from the provisioning of the
+clusters to their deletion. The integration described in
+Section~\ref{sec:generator-tekton} therefore works at the level of entire
+pipelines.
+
+\section{Tekton pipelines in the Kuadrant project}
+\label{sec:kuadrant-pipelines}
+The pipelines of the Kuadrant quality engineering team are maintained in the
+public repository \texttt{Kuadrant/testsuite-pipelines}~\cite{testsuite-pipelines}.
+The first pipeline was added in February 2024. At the time of writing, the
+repository contains 20 pipelines and 57 reusable tasks with over 300 commits
+from nine contributors, the author of this thesis among them. The pipelines
+run on an OpenShift cluster with OpenShift Pipelines installed and are applied
+to a dedicated namespace. Secrets, such as credentials for the cloud accounts,
+the clusters under test and ReportPortal, together with some additional
+configuration, are not part of the public repository; they are created in the
+namespace directly or applied from a private overlay of the
+repository~\cite{testsuite-pipelines}.
+
+\subsection{Organisation of the repository}
+The pipelines are grouped by purpose into four directories, summarised in
+Table~\ref{tab:pipeline-groups}, and the tasks are grouped in the same way.
+
+\begin{table}[htbp]
+  \centering
+  \begin{tabular}{l>{\raggedright\arraybackslash}p{0.33\textwidth}>{\raggedright\arraybackslash}p{0.38\textwidth}}
+    \hline
+    Directory & Purpose & Pipelines (abridged) \\
+    \hline
+    \texttt{test/} & execute the test suite, optionally including provisioning
+      and deployment & \texttt{testsuite}, \texttt{nightly}, \texttt{release},
+      \texttt{osd}, \texttt{aro}, \texttt{ocp-aws}, \texttt{eks}, \texttt{aks},
+      \texttt{upgrade}, \texttt{osd-upgrade}, \texttt{disconnected},
+      \texttt{mcp-gateway} \\
+    \texttt{deploy/} & deploy Kuadrant on an existing cluster
+      & \texttt{kuadrant-testsuite}, \texttt{kuadrant-nightly-update} \\
+    \texttt{infra/} & delete clusters left over by other pipelines
+      & \texttt{delete-aro}, \texttt{delete-osd}, \texttt{delete-rosa},
+      \texttt{delete-ocp-aws} \\
+    \texttt{misc/} & other purposes & \texttt{dast} (rapiDAST security scan) \\
+    \hline
+  \end{tabular}
+  \caption{Groups of pipelines in the repository
+    \texttt{Kuadrant/testsuite-pipelines}~\cite{testsuite-pipelines}.}
+  \label{tab:pipeline-groups}
+\end{table}
+
+Every pipeline directory contains, besides the definition of the pipeline, a
+\texttt{kustomization.yaml} file. Kustomize, which is built into
+\texttt{kubectl}, assembles a set of Kubernetes manifests from a declarative
+description~\cite{kustomize}. Each directory of tasks is defined as a
+Kustomize \emph{component}, and the kustomization of a pipeline lists the
+components whose tasks the pipeline uses and labels all resources with the name
+of the pipeline. A pipeline is then deployed together with all its tasks by a
+single command, \texttt{kubectl apply -k pipelines/<group>/<pipeline>/}, and a
+task shared by several pipelines, such as \texttt{run-tests}, is defined in
+exactly one place~\cite{testsuite-pipelines}.
+
+\subsection{Container images}
+\label{sec:pipeline-images}
+In accordance with the Tekton model, every step runs in a container image.
+The tasks of the Kuadrant pipelines use three kinds of images:
+%
+\begin{itemize}
+  \item \textbf{The tools image} \texttt{quay.io/kuadrant/testsuite-pipelines-tools}
+        is a general-purpose toolbox used by most tasks; 73 step definitions
+        reference it. It is built from \gls{UBI}~9 minimal and contains the
+        command-line clients needed to manage clusters and deploy software:
+        \texttt{kubectl}, \texttt{oc}, \texttt{helm}, the OpenShift Cluster
+        Manager client \texttt{ocm}, \texttt{rosa}, \texttt{opm}, the
+        \gls{AWS} and Azure \gls{CLI}s, \texttt{skopeo}, \texttt{buildah},
+        \texttt{jq}, \texttt{git} and Python~3.11, among others. It is
+        defined by the \texttt{Dockerfile} of the repository, and a GitHub
+        Actions workflow builds it for the \texttt{amd64} and \texttt{arm64}
+        architectures on every push to the main branch and on every version
+        tag~\cite{testsuite-pipelines}. Collecting all tools in one image keeps
+        the definitions of the tasks short and ensures that all tasks use the
+        same versions of the tools.
+  \item \textbf{The test suite image} \texttt{quay.io/kuadrant/testsuite}
+        contains the end-to-end test suite described in
+        Section~\ref{sec:kuadrant}~\cite{kuadrant-testsuite}. It is used by the
+        tasks that log in to the cluster under test, collect information about
+        it and run the tests. Its tag is a parameter of every test pipeline,
+        \texttt{unstable} by default.
+  \item \textbf{The rptool image} \texttt{quay.io/kuadrant/rptool} contains a
+        small client that uploads the test results to ReportPortal.
+\end{itemize}
+
+\subsection{The basic test pipeline}
+\label{sec:pipeline-testsuite}
+The simplest pipeline, \texttt{test-testsuite}, runs the test suite against a
+cluster on which Kuadrant has already been deployed. It is shown in abridged
+form in Listing~\ref{lst:pipeline-testsuite} and consists of three tasks and one
+\texttt{finally} task.
+%
+\begin{lstlisting}[caption={The pipeline \texttt{test-testsuite} (abridged; parameters omitted).},label={lst:pipeline-testsuite}]
+apiVersion: tekton.dev/v1
+kind: Pipeline
+metadata:
+  name: test-testsuite
+spec:
+  workspaces:
+    - name: shared-workspace
+  tasks:
+    - name: kubectl-login
+      taskRef: {kind: Task, name: kubectl-login}
+      params:
+        - {name: kube-api, value: $(params.kube-api)}
+    - name: collect-info
+      runAfter: [kubectl-login]
+      taskRef: {kind: Task, name: collect-info}
+      params:
+        - name: kubeconfig-path
+          value: $(tasks.kubectl-login.results.kubeconfig-path)
+    - name: run-tests
+      runAfter: [collect-info]
+      taskRef: {kind: Task, name: run-tests}
+      params:
+        - {name: make-target, value: $(params.make-target)}
+        - name: kubeconfig-path
+          value: $(tasks.kubectl-login.results.kubeconfig-path)
+  finally:
+    - name: rptool-upload
+      when:
+        - input: $(params.upload-results)
+          operator: in
+          values: ["true"]
+      taskRef: {kind: Task, name: rptool-upload}
+\end{lstlisting}
+%
+The task \texttt{kubectl-login} obtains a token for the cluster given by the
+parameter \texttt{kube-api}, using credentials read from a Secret, and writes a
+kubeconfig file into the shared workspace. Its path is published as the result
+\texttt{kubeconfig-path}, and because each cluster receives its own file, a
+single workspace can hold the kubeconfigs of several clusters for multi-cluster
+tests. The task \texttt{collect-info} runs the \texttt{collect} target of the
+test suite, which records information about the environment, such as the
+versions of the installed components. The task \texttt{run-tests} copies the
+settings of the test suite from a ConfigMap, exports the additional environment
+variables given by the parameter \texttt{additional-env}, and runs the make
+target given by the parameter \texttt{make-target}, for instance
+\texttt{kuadrant} for the authentication and rate limiting tests or
+\texttt{dnstls} for the \texttt{DNSPolicy} and \texttt{TLSPolicy} tests. The
+results are written as JUnit \gls{XML} files into the workspace. The make
+command is deliberately followed by \texttt{|| true}, so a failing test does not
+fail the task. A failed test is a result to be reported, not a failure of the
+pipeline, and the pipeline should continue to the next test target. Finally,
+\texttt{rptool-upload} uploads the JUnit files to ReportPortal, a test
+reporting dashboard~\cite{reportportal}, as a \emph{launch} whose name and
+project are given by parameters, and attaches the debugging resources collected
+by the test suite. As a \texttt{finally} task, it runs even if one of the
+previous tasks fails, and its \texttt{when} expression allows the upload to be
+switched off.
+
+\subsection{The nightly pipeline}
+\label{sec:pipeline-nightly}
+The pipeline \texttt{test-nightly} automates the complete life cycle of a test
+environment, from the provisioning of the clusters to their deletion. It is
+started every night by a Kubernetes CronJob, and it can also be started by hand
+by creating a Job from the CronJob~\cite{testsuite-pipelines}. Its graph of
+tasks is shown in Figure~\ref{fig:nightly-pipeline}.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+      font=\scriptsize\ttfamily,
+      task/.style={draw, rounded corners=2pt, minimum height=4.6mm,
+                   minimum width=30mm, inner sep=1.5pt, fill=white},
+      fin/.style={task, dashed},
+      >={Stealth[length=1.6mm]}, ->,
+      node distance=3.2mm and 4mm]
+    \node[task] (date) {nightly-image-date};
+    \node[task, below=of date] (check) {check-image-existence};
+    \foreach \c/\x in {1/-3.4, 2/0, 3/3.4} {
+      \node[task] (prov\c) at ($(check.south)+(\x,-0.75)$) {provision-ocp-aws-\c};
+      \node[task, below=of prov\c] (setup\c) {setup-cluster-\c};
+      \node[task, below=of setup\c] (login\c) {kubectl-login-\c};
+      \node[task, below=of login\c] (deploy\c) {helm-deploy-\c};
+      \draw (check.south) -- (prov\c.north);
+      \draw (prov\c) -- (setup\c);
+      \draw (setup\c) -- (login\c);
+      \draw (login\c) -- (deploy\c);
+    }
+    \node[task, below=7mm of deploy2] (collect) {collect-info};
+    \foreach \c in {1,2,3} { \draw (deploy\c.south) -- (collect.north); }
+    \node[task] (kuadrant) at ($(collect.south)+(-3.4,-0.75)$) {kuadrant};
+    \node[task, below=of kuadrant] (gcp) {dnstls-gcp};
+    \node[task, below=of gcp] (azure) {dnstls-azure};
+    \node[task] (authorino) at ($(collect.south)+(1.7,-0.75)$) {authorino-standalone};
+    \node[task, below=of authorino] (multi) {multicluster};
+    \node[task, below=of multi] (disruptive) {disruptive};
+    \draw (date) -- (check);
+    \draw (collect.south) -- (kuadrant.north);
+    \draw (collect.south) -- (authorino.north);
+    \draw (kuadrant) -- (gcp);
+    \draw (gcp) -- (azure);
+    \draw (authorino) -- (multi);
+    \draw (multi) -- (disruptive);
+    \node[font=\scriptsize\itshape, anchor=west] at ($(azure.east)+(0.1,0)$) {cluster 1};
+    \node[font=\scriptsize\itshape, anchor=west] at ($(disruptive.east)+(0.1,0)$) {clusters 2, 3};
+    \node[fin, below=8mm of azure] (upload) {rptool-upload};
+    \node[fin, right=of upload] (del) {delete-ocp-aws-1,2,3};
+    \node[draw, dotted, rounded corners, fit=(upload)(del), inner sep=2mm,
+          label={[font=\scriptsize\rmfamily]right:\texttt{finally}}] {};
+  \end{tikzpicture}
+  \caption{Graph of tasks of the pipeline \texttt{test-nightly}. An arrow means
+    that a task runs after another one; the dashed tasks are \texttt{finally}
+    tasks, which run after all other tasks regardless of their outcome. The
+    names of the test tasks are shortened by omitting the prefix
+    \texttt{run-tests-}.}
+  \label{fig:nightly-pipeline}
+\end{figure}
+
+The run begins by determining the operator catalog image of the current nightly
+build of Kuadrant, whose tag contains the date, and by checking with
+\texttt{skopeo} that the image exists. If it does not, the run fails before any
+cluster is created. Three OpenShift clusters are then provisioned on \gls{AWS} in
+parallel by \texttt{osia}, a tool for the installation of OpenShift
+clusters~\cite{osia}. Parameters of the pipeline select the installer version
+(\texttt{stable} by default, i.e.\ the latest stable release of OpenShift), the
+\gls{CPU} architecture (\texttt{arm64} by default) and the instance types. Each
+cluster is configured by the script \texttt{setup-cluster.sh} from an internal
+repository, which, among other things, creates the static administrator account
+used by \texttt{kubectl-login}, and the task waits until the cluster
+operators of OpenShift become stable. Kuadrant and the tools required by the
+test suite are deployed on every cluster by the task \texttt{helm-deploy},
+which uses the Helm charts maintained by the Kuadrant project for installation
+through the Operator Lifecycle Manager~\cite{helm, kuadrant-helm-charts}.
+The task first uninstalls any previous installation and then installs, in two
+phases, the operators and then their instances, both for the testing tools
+and for Kuadrant itself. The testing tools include Keycloak and all three data
+stores for rate limiting, Redis, Valkey and Dragonfly, which are thus deployed on
+every cluster. The Gateway \gls{API}
+provider is selected by the parameter \texttt{istio-provider}. Because the
+deployment occasionally fails for transient reasons, the task is retried up to
+three times.
+
+The tests run in two independent chains. On the first cluster, the
+\texttt{kuadrant} target is followed by the \texttt{dnstls} target, run twice:
+once with the Google Cloud \gls{DNS} provider and once with Azure \gls{DNS}. The
+\gls{DNS} provider is selected only by the environment variable
+\texttt{KUADRANT\_\allowbreak CONTROL\_\allowbreak PLANE\_\_\allowbreak provider\_\allowbreak secret}, which names the Secret with
+the credentials of the provider. At the same time, the second chain runs the
+standalone Authorino tests on the second cluster and then the multi-cluster and
+disruptive tests on the second and third clusters. Each chain uses its own
+clusters, so the two can run in parallel without affecting each other, while the
+tasks within a chain are ordered, because they share a cluster. Finally, the
+results of all targets are uploaded to ReportPortal as one launch, and the
+clusters are deleted. The deletion is guarded by two \texttt{when}
+expressions: the parameter \texttt{cleanup} allows the clusters to be kept for
+debugging, and the status of the provisioning task skips the deletion of a
+cluster that was never provisioned, for instance because the nightly image did
+not exist.
+
+The nightly pipeline thus already performs, for a single configuration, every
+step that matrix testing requires: it prepares an environment, deploys the
+product, runs the test suite and gathers the results without manual
+intervention. The configuration it tests is, however, fixed by the default values
+of its parameters: the latest OpenShift on \gls{AWS}, the \texttt{arm64}
+architecture and the \texttt{ossm3} provider.
+
+\subsection{Other pipelines}
+\label{sec:pipeline-others}
+The remaining test pipelines vary the same building blocks. The pipeline
+\texttt{test-release} is used to validate a release candidate on two existing
+clusters. It runs the smoke tests, all test targets and the user interface
+tests, including multi-cluster tests with each \gls{DNS} provider, and stores
+the results in a separate ReportPortal project. Its array parameter
+\texttt{skip-targets} allows individual targets to be skipped through
+\texttt{when} expressions. The pipelines \texttt{test-osd} and
+\texttt{test-aro} provision a managed cluster, OpenShift Dedicated on \gls{AWS}
+or Google Cloud, Red Hat OpenShift Service on \gls{AWS}, or Azure Red Hat
+OpenShift, respectively. In \texttt{test-osd}, the parameter
+\texttt{cluster-type} selects one of three provisioning tasks, each guarded by a
+\texttt{when} expression, and a preceding task \texttt{parameter-sanity-check}
+fills in default credentials and cluster creation flags for the selected type.
+The pipelines \texttt{test-ocp-aws}, \texttt{test-eks} and \texttt{test-aks}
+provision self-managed OpenShift on \gls{AWS}, Amazon EKS and Azure AKS. The test
+suite is run before and after an upgrade of Kuadrant by the pipelines
+\texttt{test-upgrade} and \texttt{test-osd-upgrade}, and an installation on a
+cluster without internet access is tested by \texttt{test-disconnected}.
+
+\subsection{Relation to the testing matrix}
+\label{sec:pipeline-matrix-relation}
+Four of the five kinds of the specification in Table~\ref{tab:kuadrant-spec}
+correspond to a choice of pipeline or to the value of a pipeline parameter, as
+summarised in Table~\ref{tab:kinds-parameters}. The kind \texttt{redisDb} is an
+exception. All three of its values are deployed on every cluster by
+\texttt{helm-deploy}, and the tests of the Limitador storage and of global rate
+limiting in the test suite are parametrised over Redis, Dragonfly and Valkey, so
+every run tests all of them~\cite{kuadrant-testsuite}. A single configuration of
+the matrix can therefore already be tested by starting the right pipeline with
+the right parameters.
+
+\begin{table}[htbp]
+  \centering
+  \begin{tabular}{l>{\raggedright\arraybackslash}p{0.62\textwidth}}
+    \hline
+    Kind & Realisation in the pipelines \\
+    \hline
+    \texttt{OCP} & versions: parameter \texttt{installer-version} of
+      \texttt{test-nightly} and \texttt{test-ocp-aws}; \texttt{osd},
+      \texttt{gcp}, \texttt{rosa}: parameter \texttt{cluster-type} of
+      \texttt{test-osd}; \texttt{aro}: pipeline \texttt{test-aro} \\
+    \texttt{arch} & parameter \texttt{installer-arch} of the pipelines that
+      provision clusters with \texttt{osia} \\
+    \texttt{istioProvider} & parameter \texttt{istio-provider} of
+      \texttt{helm-deploy} \\
+    \texttt{dnsProvider} & Secret named by the environment variable
+      \texttt{KUADRANT\_\allowbreak CONTROL\_\allowbreak PLANE\_\_\allowbreak provider\_\allowbreak secret} in
+      \texttt{additional-env} \\
+    \texttt{redisDb} & none; all values are deployed by \texttt{helm-deploy}
+      and tested in every run \\
+    \hline
+  \end{tabular}
+  \caption{Realisation of the kinds of the Kuadrant specification
+    (Table~\ref{tab:kuadrant-spec}) in the Tekton pipelines.}
+  \label{tab:kinds-parameters}
+\end{table}
+
+Measured against the definition of automated matrix testing in
+Section~\ref{sec:matrix-testing}, the existing pipelines automate the second
+and third steps for a single configuration, but not the process as a whole. No
+part of the pipelines generates or reads a testing matrix. The configurations
+to be tested are chosen by a person, who translates each of them into a pipeline
+and a set of parameters, starts the runs one by one and keeps track of which
+configurations have been tested. The nightly pipeline always tests the same
+configuration, and the realisation of a single kind is spread across pipeline
+choices, parameters and environment variables. The results of the individual
+runs end up in ReportPortal as separate launches, and nothing relates them to
+the configuration they belong to or to the coverage of the matrix. These gaps
+are addressed by the integration of the generator with the pipelines, described
+in the following section.
+
 \section{Integration of generator and Tekton}
+\label{sec:generator-tekton}
+% TODO: describe the integration of the generator with the pipelines.
 
 \chapter{Evaluation}
 Example of generated configurations and tekton pipeline runs for single release of Kuadrant.
