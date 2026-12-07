@@ -1,0 +1,194 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="20 0 1970 2710" width="985" height="1355" font-family="Liberation Sans, Arial, Helvetica, sans-serif">
+<defs><marker id="orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#e07b5f"/></marker><marker id="blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2a78d6"/></marker></defs>
+<rect x="20" y="0" width="1970" height="2710" fill="white"/>
+<polyline points="146,178 146,247" fill="none" stroke="#2a78d6" stroke-width="2" marker-end="url(#blue)"/>
+<polyline points="146,353 146,417" fill="none" stroke="#2a78d6" stroke-width="2" marker-end="url(#blue)"/>
+<polyline points="146,523 146,594" fill="none" stroke="#2a78d6" stroke-width="2" marker-end="url(#blue)"/>
+<polyline points="252,700 428,700" fill="none" stroke="#2a78d6" stroke-width="2"/>
+<text x="285" y="686.6" font-size="19" fill="#1d5fb0" text-anchor="middle">Yes</text>
+<polyline points="146,806 146,890" fill="none" stroke="#2a78d6" stroke-width="2" marker-end="url(#blue)"/>
+<text x="175" y="846.6" font-size="19" fill="#1d5fb0" text-anchor="middle">No</text>
+<polyline points="428,1611 428,125 534,125" fill="none" stroke="#e07b5f" stroke-width="2" marker-end="url(#orange)"/>
+<polyline points="746,125 1151,125" fill="none" stroke="#e07b5f" stroke-width="2" marker-end="url(#orange)"/>
+<text x="781" y="106.7" font-size="19" fill="#3b3b4f" text-anchor="middle">No</text>
+<polyline points="1365,125 1451,125" fill="none" stroke="#e07b5f" stroke-width="2" marker-end="url(#orange)"/>
+<polyline points="1665,125 1752,125" fill="none" stroke="#e07b5f" stroke-width="2" marker-end="url(#orange)"/>
+<polyline points="1860,178 1860,1273" fill="none" stroke="#e07b5f" stroke-width="2" marker-end="url(#orange)"/>
+<polyline points="640,231 640,337" fill="none" stroke="#e07b5f" stroke-width="2"/>
+<text x="678" y="264.6" font-size="19" fill="#3b3b4f" text-anchor="middle">Yes</text>
+<polyline points="746,443 851,443" fill="none" stroke="#e07b5f" stroke-width="2" marker-end="url(#orange)"/>
+<text x="781" y="424.6" font-size="19" fill="#3b3b4f" text-anchor="middle">No</text>
+<polyline points="640,549 640,636" fill="none" stroke="#e07b5f" stroke-width="2" marker-end="url(#orange)"/>
+<text x="694" y="582.6" font-size="19" fill="#3b3b4f" text-anchor="middle">Yes</text>
+<polyline points="1065,443 1151,443" fill="none" stroke="#e07b5f" stroke-width="2" marker-end="url(#orange)"/>
+<polyline points="1365,443 1451,443" fill="none" stroke="#e07b5f" stroke-width="2" marker-end="url(#orange)"/>
+<polyline points="1559,496 1559,600" fill="none" stroke="#e07b5f" stroke-width="2" marker-end="url(#orange)"/>
+<polyline points="1665,708 1860,708" fill="none" stroke="#e07b5f" stroke-width="2"/>
+<text x="1700" y="689.6" font-size="19" fill="#3b3b4f" text-anchor="middle">No</text>
+<polyline points="1559,814 1559,936" fill="none" stroke="#e07b5f" stroke-width="2" marker-end="url(#orange)"/>
+<text x="1609" y="848.6" font-size="19" fill="#3b3b4f" text-anchor="middle">Yes</text>
+<polyline points="1453,991 1312,991 1312,708 1451,708" fill="none" stroke="#e07b5f" stroke-width="2" marker-end="url(#orange)"/>
+<polyline points="959,1027 959,498" fill="none" stroke="#e07b5f" stroke-width="2" marker-end="url(#orange)"/>
+<text x="993" y="998.6" font-size="19" fill="#3b3b4f" text-anchor="middle">No</text>
+<polyline points="1065,1133 1860,1133" fill="none" stroke="#e07b5f" stroke-width="2"/>
+<text x="1117" y="1114.7" font-size="19" fill="#3b3b4f" text-anchor="middle">Yes</text>
+<polyline points="1754,1381 1667,1381" fill="none" stroke="#e07b5f" stroke-width="2" marker-end="url(#orange)"/>
+<text x="1718" y="1362.7" font-size="19" fill="#3b3b4f" text-anchor="middle">Yes</text>
+<polyline points="1860,1487 1860,1591" fill="none" stroke="#e07b5f" stroke-width="2" marker-end="url(#orange)"/>
+<text x="1894" y="1537.7" font-size="19" fill="#3b3b4f" text-anchor="middle">No</text>
+<polyline points="1754,1699 1559,1699 1559,1436" fill="none" stroke="#e07b5f" stroke-width="2" marker-end="url(#orange)"/>
+<text x="1718" y="1680.7" font-size="19" fill="#3b3b4f" text-anchor="middle">Yes</text>
+<polyline points="1860,1805 1860,1909" fill="none" stroke="#e07b5f" stroke-width="2" marker-end="url(#orange)"/>
+<text x="1894" y="1855.7" font-size="19" fill="#3b3b4f" text-anchor="middle">No</text>
+<polyline points="1754,2017 1667,2017" fill="none" stroke="#e07b5f" stroke-width="2" marker-end="url(#orange)"/>
+<text x="1718" y="1998.7" font-size="19" fill="#3b3b4f" text-anchor="middle">Yes</text>
+<polyline points="1860,2123 1860,2227" fill="none" stroke="#e07b5f" stroke-width="2" marker-end="url(#orange)"/>
+<text x="1894" y="2173.7" font-size="19" fill="#3b3b4f" text-anchor="middle">No</text>
+<polyline points="1754,2335 1667,2335" fill="none" stroke="#e07b5f" stroke-width="2" marker-end="url(#orange)"/>
+<text x="1718" y="2316.7" font-size="19" fill="#3b3b4f" text-anchor="middle">Yes</text>
+<polyline points="1860,2441 1860,2580" fill="none" stroke="#e07b5f" stroke-width="2" marker-end="url(#orange)"/>
+<text x="1894" y="2510.7" font-size="19" fill="#3b3b4f" text-anchor="middle">No</text>
+<polyline points="1453,1381 1418,1381 1418,2635 1754,2635" fill="none" stroke="#e07b5f" stroke-width="2"/>
+<polyline points="1453,2017 1418,2017" fill="none" stroke="#e07b5f" stroke-width="2"/>
+<polyline points="1453,2335 1418,2335" fill="none" stroke="#e07b5f" stroke-width="2"/>
+<polyline points="1418,1664 1367,1664" fill="none" stroke="#e07b5f" stroke-width="2" marker-end="url(#orange)"/>
+<polyline points="1153,1664 537,1664" fill="none" stroke="#e07b5f" stroke-width="2" marker-end="url(#orange)"/>
+<text x="1099" y="1645.7" font-size="19" fill="#3b3b4f" text-anchor="middle">Yes</text>
+<polyline points="1259,1558 1259,1436" fill="none" stroke="#e07b5f" stroke-width="2" marker-end="url(#orange)"/>
+<text x="1293" y="1514.7" font-size="19" fill="#3b3b4f" text-anchor="middle">No</text>
+<polyline points="1153,1381 1067,1381" fill="none" stroke="#e07b5f" stroke-width="2" marker-end="url(#orange)"/>
+<polyline points="853,1381 797,1381" fill="none" stroke="#2a78d6" stroke-width="2" marker-end="url(#blue)"/>
+<polyline points="700,1284 700,1133 851,1133" fill="none" stroke="#2a78d6" stroke-width="2" marker-end="url(#blue)"/>
+<text x="735" y="1226.7" font-size="19" fill="#1d5fb0" text-anchor="middle">Yes</text>
+<polyline points="700,1475 700,1506" fill="none" stroke="#2a78d6" stroke-width="2" marker-end="url(#blue)"/>
+<text x="726" y="1490.7" font-size="19" fill="#1d5fb0" text-anchor="middle">No</text>
+<polyline points="700,1614 700,1664" fill="none" stroke="#2a78d6" stroke-width="2"/>
+<rect x="40.0" y="72.0" width="212" height="106" fill="#f2cc8f" stroke="#e07b5f" stroke-width="2"/>
+<text x="146" y="119.5" font-size="20" fill="#3b3b4f" text-anchor="middle">Generate all pairs</text>
+<text x="146" y="144.5" font-size="20" fill="#3b3b4f" text-anchor="middle">of values</text>
+<rect x="40.0" y="247.0" width="212" height="106" fill="#a9cdf0" stroke="#2a78d6" stroke-width="2"/>
+<text x="146" y="294.5" font-size="20" fill="#3b3b4f" text-anchor="middle">Remove excluded</text>
+<text x="146" y="319.5" font-size="20" fill="#3b3b4f" text-anchor="middle">pairs</text>
+<rect x="40.0" y="417.0" width="212" height="106" fill="#a9cdf0" stroke="#2a78d6" stroke-width="2"/>
+<text x="146" y="442.6" font-size="18" fill="#3b3b4f" text-anchor="middle">Remove pairs that</text>
+<text x="146" y="465.1" font-size="18" fill="#3b3b4f" text-anchor="middle">cannot be covered</text>
+<text x="146" y="487.6" font-size="18" fill="#3b3b4f" text-anchor="middle">without an</text>
+<text x="146" y="510.1" font-size="18" fill="#3b3b4f" text-anchor="middle">excluded pair</text>
+<polygon points="146,594 252,700 146,806 40,700" fill="#a9cdf0" stroke="#2a78d6" stroke-width="2"/>
+<text x="146" y="685.6" font-size="16" fill="#3b3b4f" text-anchor="middle">Can every</text>
+<text x="146" y="705.6" font-size="16" fill="#3b3b4f" text-anchor="middle">value appear in</text>
+<text x="146" y="725.6" font-size="16" fill="#3b3b4f" text-anchor="middle">a configuration?</text>
+<ellipse cx="146" cy="960" rx="106.0" ry="70" fill="#a9cdf0" stroke="#2a78d6" stroke-width="2"/>
+<text x="146" y="943.8" font-size="18" fill="#3b3b4f" text-anchor="middle">Report values that</text>
+<text x="146" y="966.3" font-size="18" fill="#3b3b4f" text-anchor="middle">cannot appear</text>
+<text x="146" y="988.8" font-size="18" fill="#3b3b4f" text-anchor="middle">as an error</text>
+<polygon points="640,19 746,125 640,231 534,125" fill="#f2cc8f" stroke="#e07b5f" stroke-width="2"/>
+<text x="640" y="110.6" font-size="16" fill="#3b3b4f" text-anchor="middle">Is the list of</text>
+<text x="640" y="130.6" font-size="16" fill="#3b3b4f" text-anchor="middle">uncovered pairs</text>
+<text x="640" y="150.6" font-size="16" fill="#3b3b4f" text-anchor="middle">empty?</text>
+<rect x="1153.0" y="72.0" width="212" height="106" fill="#f2cc8f" stroke="#e07b5f" stroke-width="2"/>
+<text x="1259" y="119.8" font-size="19" fill="#3b3b4f" text-anchor="middle">Count the frequency</text>
+<text x="1259" y="143.5" font-size="19" fill="#3b3b4f" text-anchor="middle">of each value</text>
+<rect x="1453.0" y="72.0" width="212" height="106" fill="#f2cc8f" stroke="#e07b5f" stroke-width="2"/>
+<text x="1559" y="119.5" font-size="20" fill="#3b3b4f" text-anchor="middle">Sort values by</text>
+<text x="1559" y="144.5" font-size="20" fill="#3b3b4f" text-anchor="middle">frequency</text>
+<rect x="1754.0" y="72.0" width="212" height="106" fill="#f2cc8f" stroke="#e07b5f" stroke-width="2"/>
+<text x="1860" y="119.5" font-size="20" fill="#3b3b4f" text-anchor="middle">Select the most</text>
+<text x="1860" y="144.5" font-size="20" fill="#3b3b4f" text-anchor="middle">frequent value</text>
+<polygon points="640,337 746,443 640,549 534,443" fill="#f2cc8f" stroke="#e07b5f" stroke-width="2"/>
+<text x="640" y="429.5" font-size="15" fill="#3b3b4f" text-anchor="middle">Do the generated</text>
+<text x="640" y="448.2" font-size="15" fill="#3b3b4f" text-anchor="middle">configurations</text>
+<text x="640" y="467.0" font-size="15" fill="#3b3b4f" text-anchor="middle">meet the weights?</text>
+<ellipse cx="640" cy="708" rx="106.0" ry="70" fill="#f2cc8f" stroke="#e07b5f" stroke-width="2"/>
+<text x="640" y="690.0" font-size="20" fill="#3b3b4f" text-anchor="middle">Return the list of</text>
+<text x="640" y="715.0" font-size="20" fill="#3b3b4f" text-anchor="middle">generated</text>
+<text x="640" y="740.0" font-size="20" fill="#3b3b4f" text-anchor="middle">configurations</text>
+<rect x="853.0" y="390.0" width="212" height="106" fill="#f2cc8f" stroke="#e07b5f" stroke-width="2"/>
+<text x="959" y="425.0" font-size="20" fill="#3b3b4f" text-anchor="middle">Compute KL</text>
+<text x="959" y="450.0" font-size="20" fill="#3b3b4f" text-anchor="middle">divergence for</text>
+<text x="959" y="475.0" font-size="20" fill="#3b3b4f" text-anchor="middle">all values</text>
+<rect x="1153.0" y="390.0" width="212" height="106" fill="#f2cc8f" stroke="#e07b5f" stroke-width="2"/>
+<text x="1259" y="437.5" font-size="20" fill="#3b3b4f" text-anchor="middle">Sort values by KL</text>
+<text x="1259" y="462.5" font-size="20" fill="#3b3b4f" text-anchor="middle">divergence</text>
+<rect x="1453.0" y="390.0" width="212" height="106" fill="#f2cc8f" stroke="#2a78d6" stroke-width="3"/>
+<text x="1559" y="426.8" font-size="18" fill="#3b3b4f" text-anchor="middle">Select the <tspan fill="#1d5fb0" font-weight="bold">compatible</tspan></text>
+<text x="1559" y="449.3" font-size="18" fill="#3b3b4f" text-anchor="middle">value with the lowest</text>
+<text x="1559" y="471.8" font-size="18" fill="#3b3b4f" text-anchor="middle">KL divergence</text>
+<polygon points="1559,602 1665,708 1559,814 1453,708" fill="#f2cc8f" stroke="#e07b5f" stroke-width="2"/>
+<text x="1559" y="703.6" font-size="16" fill="#3b3b4f" text-anchor="middle">Does this value</text>
+<text x="1559" y="723.6" font-size="16" fill="#3b3b4f" text-anchor="middle">have weight 0?</text>
+<rect x="1453.0" y="938.0" width="212" height="106" fill="#f2cc8f" stroke="#e07b5f" stroke-width="2"/>
+<text x="1559" y="973.0" font-size="20" fill="#3b3b4f" text-anchor="middle">Select the next</text>
+<text x="1559" y="998.0" font-size="20" fill="#3b3b4f" text-anchor="middle">value from the</text>
+<text x="1559" y="1023.0" font-size="20" fill="#3b3b4f" text-anchor="middle">sorted list</text>
+<polygon points="959,1027 1065,1133 959,1239 853,1133" fill="#f2cc8f" stroke="#e07b5f" stroke-width="2"/>
+<text x="959" y="1118.6" font-size="16" fill="#3b3b4f" text-anchor="middle">Is this value in</text>
+<text x="959" y="1138.6" font-size="16" fill="#3b3b4f" text-anchor="middle">the list of</text>
+<text x="959" y="1158.6" font-size="16" fill="#3b3b4f" text-anchor="middle">uncovered pairs?</text>
+<rect x="853.0" y="1328.0" width="212" height="106" fill="#f2cc8f" stroke="#2a78d6" stroke-width="3"/>
+<text x="959" y="1355.1" font-size="17" fill="#3b3b4f" text-anchor="middle">Select the most</text>
+<text x="959" y="1376.3" font-size="17" fill="#3b3b4f" text-anchor="middle">frequent <tspan fill="#1d5fb0" font-weight="bold">compatible</tspan></text>
+<text x="959" y="1397.6" font-size="17" fill="#3b3b4f" text-anchor="middle">value of the</text>
+<text x="959" y="1418.8" font-size="17" fill="#3b3b4f" text-anchor="middle">unrepresented kinds</text>
+<rect x="1153.0" y="1328.0" width="212" height="106" fill="#f2cc8f" stroke="#e07b5f" stroke-width="2"/>
+<text x="1259" y="1363.9" font-size="19" fill="#3b3b4f" text-anchor="middle">Find the kinds not</text>
+<text x="1259" y="1387.7" font-size="19" fill="#3b3b4f" text-anchor="middle">represented in the</text>
+<text x="1259" y="1411.4" font-size="19" fill="#3b3b4f" text-anchor="middle">configuration</text>
+<polygon points="700,1287 794,1381 700,1475 606,1381" fill="#a9cdf0" stroke="#2a78d6" stroke-width="2"/>
+<text x="700" y="1367.5" font-size="15" fill="#3b3b4f" text-anchor="middle">Was a</text>
+<text x="700" y="1386.2" font-size="15" fill="#3b3b4f" text-anchor="middle">compatible value</text>
+<text x="700" y="1405.0" font-size="15" fill="#3b3b4f" text-anchor="middle">found?</text>
+<rect x="594.0" y="1508.0" width="212" height="106" fill="#a9cdf0" stroke="#2a78d6" stroke-width="2"/>
+<text x="700" y="1533.5" font-size="18" fill="#3b3b4f" text-anchor="middle">Restore uncovered</text>
+<text x="700" y="1556.0" font-size="18" fill="#3b3b4f" text-anchor="middle">pairs and complete</text>
+<text x="700" y="1578.5" font-size="18" fill="#3b3b4f" text-anchor="middle">the configuration</text>
+<text x="700" y="1601.0" font-size="18" fill="#3b3b4f" text-anchor="middle">by search</text>
+<polygon points="1860,1275 1966,1381 1860,1487 1754,1381" fill="#f2cc8f" stroke="#e07b5f" stroke-width="2"/>
+<text x="1860" y="1366.6" font-size="16" fill="#3b3b4f" text-anchor="middle">Are (A,B), (B,C)</text>
+<text x="1860" y="1386.6" font-size="16" fill="#3b3b4f" text-anchor="middle">and (A,C)</text>
+<text x="1860" y="1406.6" font-size="16" fill="#3b3b4f" text-anchor="middle">uncovered?</text>
+<rect x="1453.0" y="1328.0" width="212" height="106" fill="#f2cc8f" stroke="#e07b5f" stroke-width="2"/>
+<text x="1559" y="1363.0" font-size="20" fill="#3b3b4f" text-anchor="middle">Add values A, B</text>
+<text x="1559" y="1388.0" font-size="20" fill="#3b3b4f" text-anchor="middle">and C to the</text>
+<text x="1559" y="1413.0" font-size="20" fill="#3b3b4f" text-anchor="middle">configuration</text>
+<polygon points="1860,1593 1966,1699 1860,1805 1754,1699" fill="#f2cc8f" stroke="#2a78d6" stroke-width="3"/>
+<text x="1860" y="1677.7" font-size="14" fill="#3b3b4f" text-anchor="middle">Are (A,B) and (B,C)</text>
+<text x="1860" y="1695.2" font-size="14" fill="#3b3b4f" text-anchor="middle">or (A,B) and (A,C)</text>
+<text x="1860" y="1712.7" font-size="14" fill="#3b3b4f" text-anchor="middle">uncovered,</text>
+<text x="1860" y="1730.2" font-size="14" fill="#3b3b4f" text-anchor="middle"><tspan fill="#1d5fb0" font-weight="bold">B, C compatible?</tspan></text>
+<polygon points="1860,1911 1966,2017 1860,2123 1754,2017" fill="#f2cc8f" stroke="#2a78d6" stroke-width="3"/>
+<text x="1860" y="1995.7" font-size="14" fill="#3b3b4f" text-anchor="middle">Are (B,C), (C,D)</text>
+<text x="1860" y="2013.2" font-size="14" fill="#3b3b4f" text-anchor="middle">and (B,D)</text>
+<text x="1860" y="2030.7" font-size="14" fill="#3b3b4f" text-anchor="middle">uncovered,</text>
+<text x="1860" y="2048.2" font-size="14" fill="#3b3b4f" text-anchor="middle"><tspan fill="#1d5fb0" font-weight="bold">B, C, D compatible?</tspan></text>
+<rect x="1453.0" y="1964.0" width="212" height="106" fill="#f2cc8f" stroke="#e07b5f" stroke-width="2"/>
+<text x="1559" y="1999.0" font-size="20" fill="#3b3b4f" text-anchor="middle">Add values A, B, C</text>
+<text x="1559" y="2024.0" font-size="20" fill="#3b3b4f" text-anchor="middle">and D to the</text>
+<text x="1559" y="2049.0" font-size="20" fill="#3b3b4f" text-anchor="middle">configuration</text>
+<polygon points="1860,2229 1966,2335 1860,2441 1754,2335" fill="#f2cc8f" stroke="#2a78d6" stroke-width="3"/>
+<text x="1860" y="2320.6" font-size="16" fill="#3b3b4f" text-anchor="middle">Is (A,B)</text>
+<text x="1860" y="2340.6" font-size="16" fill="#3b3b4f" text-anchor="middle">uncovered,</text>
+<text x="1860" y="2360.6" font-size="16" fill="#3b3b4f" text-anchor="middle"><tspan fill="#1d5fb0" font-weight="bold">B compatible?</tspan></text>
+<rect x="1453.0" y="2282.0" width="212" height="106" fill="#f2cc8f" stroke="#e07b5f" stroke-width="2"/>
+<text x="1559" y="2329.8" font-size="19" fill="#3b3b4f" text-anchor="middle">Add values A and B</text>
+<text x="1559" y="2353.5" font-size="19" fill="#3b3b4f" text-anchor="middle">to the configuration</text>
+<rect x="1754.0" y="2582.0" width="212" height="106" fill="#f2cc8f" stroke="#e07b5f" stroke-width="2"/>
+<text x="1860" y="2629.5" font-size="20" fill="#3b3b4f" text-anchor="middle">Add value A to the</text>
+<text x="1860" y="2654.5" font-size="20" fill="#3b3b4f" text-anchor="middle">configuration</text>
+<polygon points="1259,1558 1365,1664 1259,1770 1153,1664" fill="#f2cc8f" stroke="#e07b5f" stroke-width="2"/>
+<text x="1259" y="1649.6" font-size="16" fill="#3b3b4f" text-anchor="middle">Is the</text>
+<text x="1259" y="1669.6" font-size="16" fill="#3b3b4f" text-anchor="middle">configuration</text>
+<text x="1259" y="1689.6" font-size="16" fill="#3b3b4f" text-anchor="middle">complete?</text>
+<rect x="322.0" y="1611.0" width="212" height="106" fill="#f2cc8f" stroke="#e07b5f" stroke-width="2"/>
+<text x="428" y="1636.5" font-size="18" fill="#3b3b4f" text-anchor="middle">Add the</text>
+<text x="428" y="1659.0" font-size="18" fill="#3b3b4f" text-anchor="middle">configuration to the</text>
+<text x="428" y="1681.5" font-size="18" fill="#3b3b4f" text-anchor="middle">list of generated</text>
+<text x="428" y="1704.0" font-size="18" fill="#3b3b4f" text-anchor="middle">configurations</text>
+<rect x="60" y="2240" width="70" height="40" fill="#f2cc8f" stroke="#e07b5f" stroke-width="2"/>
+<text x="150" y="2267.0" font-size="20" fill="#3b3b4f" text-anchor="start">State of the original implementation</text>
+<rect x="60" y="2310" width="70" height="40" fill="#f2cc8f" stroke="#2a78d6" stroke-width="3"/>
+<text x="150" y="2337.0" font-size="20" fill="#3b3b4f" text-anchor="start">Original state restricted to <tspan fill="#1d5fb0" font-weight="bold">compatible</tspan> values,</text>
+<text x="150" y="2365.0" font-size="20" fill="#3b3b4f" text-anchor="start">which form no excluded pair with the configuration</text>
+<rect x="60" y="2400" width="70" height="40" fill="#a9cdf0" stroke="#2a78d6" stroke-width="2"/>
+<text x="150" y="2427.0" font-size="20" fill="#3b3b4f" text-anchor="start">New state for excluded pairs</text>
+</svg>

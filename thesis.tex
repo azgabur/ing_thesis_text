@@ -370,16 +370,15 @@ $8 \cdot 2 \cdot 2 \cdot 4 \cdot 3 = 384$ configurations.
   \label{tab:kuadrant-spec}
 \end{table}
 
-!!TODO!! arm is not supported on OSD and ROSA, matrix needs refactor. removing infeasible configurations
-from a generated matrix afterwards is no remedy, since valid pairs covered only
-by the removed configurations would remain untested~\cite[pp.~1--2]{prow2015}.
-
-
 The kind \texttt{OCP} merges the platform and its version into a single kind.
 Its values are the managed offerings Red Hat OpenShift Service on AWS
-(\texttt{rosa}), OpenShift Dedicated (\texttt{osd}) and Azure Red Hat OpenShift
-(\texttt{aro}), an OpenShift cluster on Google Cloud Platform (\texttt{gcp}), and
-selected versions of the self-managed OpenShift Container Platform. The kind \texttt{arch}
+(\texttt{rosa}), OpenShift Dedicated (\texttt{osd}), Azure Red Hat OpenShift
+(\texttt{aro}) and OpenShift on Google Cloud Platform (\texttt{gcp}), and
+selected versions of the self-managed OpenShift Container Platform. The values
+\texttt{rosa}, \texttt{osd}, \texttt{gcp} and \texttt{aro} carry no version:
+each is a shorthand for the latest version of OpenShift deployed with the
+respective managed solution, such as OpenShift Dedicated or Red Hat OpenShift
+Service on AWS. The kind \texttt{arch}
 uses the names \texttt{amd64} and \texttt{arm64} of the container ecosystem for
 the architectures x86\_64 and aarch64. The kind \texttt{istioProvider}
 distinguishes the two Gateway \gls{API} providers described above, the
@@ -390,6 +389,18 @@ the upstream project supports~\cite{kuadrant-dns-providers} although the
 product matrix does not list it. The kind \texttt{redisDb} contains Redis,
 Valkey and Dragonfly; Amazon ElastiCache is not included as its functionality covered by the other three databases. 
 The values denote components rather than versions as at release time the components are tested with the latest version only.
+
+Not every combination of these values describes a configuration that can be
+deployed. According to Table~\ref{tab:rhcl-matrix}, the aarch64 architecture is
+supported only on the self-managed OpenShift Container Platform, so the value
+\texttt{arm64} cannot be combined with any of the managed offerings
+\texttt{rosa}, \texttt{osd}, \texttt{gcp} and \texttt{aro}. A configuration
+containing such a pair cannot be
+tested at all. Removing infeasible configurations from a generated matrix
+afterwards is no remedy, since valid pairs covered only by the removed
+configurations would remain untested~\cite[pp.~1--2]{prow2015}. Such
+dependencies have to be respected by the generator itself, which motivates the
+excluded pairs described in Section~\ref{sec:excluded-pairs}.
 
 !!TODO!! Better explain the OCP parameter and managed openshifts. Also mention upgrades!
 
@@ -711,8 +722,12 @@ configurations to the lower bound, one for each value of \texttt{dnsProvider}.
 The decision, discussed in Section~\ref{sec:kuadrant-matrix}, to merge the
 platform and its version into a single kind thus has a direct cost. Splitting
 \texttt{OCP} into a kind of platforms and a kind of versions would lower the
-bound, but it would introduce the very dependencies between kinds that the
-generator cannot express.
+bound, but it would introduce dependencies between kinds, for instance Azure
+Red Hat OpenShift being supported only with versions 4.19 and 4.20
+(Table~\ref{tab:rhcl-matrix}), which the original generator could not express.
+The excluded pairs introduced in Section~\ref{sec:excluded-pairs} make such a
+model expressible; the specification used in this thesis nevertheless keeps the
+merged kind.
 
 Pairwise testing therefore suits the matrix of Kuadrant for three reasons.
 First, the reduction from 384 to 32 configurations makes the matrix feasible
@@ -1496,7 +1511,9 @@ specification was therefore given an explicit schema, which
 Violations are reported by the new exception \texttt{InvalidStructure}, or by
 the existing \texttt{InvalidWeight} in the case of a weight that is not a number.
 An empty \texttt{Weights} key, which \gls{YAML} reads as null, is treated as the
-absence of weights.
+absence of weights. A third optional key, \texttt{ExcludedPairs}, was added
+later together with its own validation, as described in
+Section~\ref{sec:excluded-pairs-specification}.
 
 The restriction of values to strings reflects their role in the generator. A
 value is merely a label identifying an element of the domain of a kind
@@ -2265,6 +2282,310 @@ kinds. The durations were measured on a single workstation and depend on the
 hardware, so only their ratio is meaningful. The remaining figures produced by
 the tool are presented in Appendix~\ref{ch:measurements}.
 
+\section{Excluded pairs}
+\label{sec:excluded-pairs}
+The specification of Kuadrant contains dependencies between kinds that cannot be
+avoided by the way the values are modelled (Section~\ref{sec:kuadrant-matrix}):
+the value \texttt{arm64} of the kind \texttt{arch} cannot be deployed together
+with any managed offering of the kind \texttt{OCP}. The original generator has no
+means to express such a dependency, since its specification consists only of the
+kinds with their values and of the weights. This section introduces
+\emph{excluded pairs}, a new input that forbids selected pairs of values from
+appearing together in any configuration, and describes the changes of the
+generation algorithm that this input requires.
+
+\subsection{Motivation and origin}
+\label{sec:excluded-pairs-motivation}
+Urban's generation algorithm is inspired by the PROW algorithm
+(Section~\ref{sec:existing-solution}), whose name, Pairwise with constRaints,
+Order and Weight, refers to its support for constraints. Urban describes these
+constraints as restrictions of the parameters that make it possible to prevent
+the testing of undesired pairs~\cite[p.~16]{Urban2024thesis}. His implementation
+adopted the greedy row-by-row construction and the determinism of PROW, but not
+its constraints, and among the possible extensions of his work he mentions a
+graphical interface in which the user could select the pairs that make no sense
+to test~\cite[p.~36]{Urban2024thesis}. The excluded pairs follow the same idea:
+a constraint is expressed as a pair of values that must not be tested together.
+
+As noted in Section~\ref{sec:kuadrant-matrix}, an infeasible configuration
+cannot be removed from a generated matrix afterwards without losing the valid
+pairs that only this configuration covers~\cite[pp.~1--2]{prow2015}. The
+constraints therefore have to be respected while the configurations are
+constructed, which affects every step of the generation algorithm that adds a
+value to a configuration.
+
+\subsection{Specification}
+\label{sec:excluded-pairs-specification}
+The excluded pairs are given by the new optional key \texttt{ExcludedPairs} of
+the specification, a list of pairs, each written as a list of two values. The
+order of the values within a pair is not significant. Listing~\ref{lst:excluded-pairs}
+shows the excluded pairs of the Kuadrant specification, which forbid the
+architecture \texttt{arm64} on the managed offerings.
+%
+\begin{lstlisting}[caption={Excluded pairs in the specification of Kuadrant (abridged).},label={lst:excluded-pairs}]
+Parameters:
+  OCP: [rosa, osd, gcp, aro, "4.19", "4.20", "4.21", "4.22"]
+  arch: [amd64, arm64]
+  ...
+ExcludedPairs:
+  - [rosa, arm64]
+  - [osd, arm64]
+  - [gcp, arm64]
+  - [aro, arm64]
+\end{lstlisting}
+%
+The structural validation of Section~\ref{sec:formats-validation} was extended
+accordingly. \texttt{ExcludedPairs}, if present and non-empty, must be a list,
+otherwise the exception \texttt{InvalidStructure} is raised, and each of its
+items must be a list of exactly two strings. The semantic checks then require
+both values of every pair to exist among the values of \texttt{Parameters} and
+to belong to two different kinds. A pair of values of the same kind is rejected,
+because such values never occur in the same configuration and the pair is not
+required in the first place (Section~\ref{sec:pairwise-theory}). These
+violations are reported by the new exception \texttt{InvalidExcludedPair}. A
+pair listed more than once, in either order, has no further effect and is only
+reported on the information level of the log.
+
+Formally, let $E \subseteq P$ denote the set of excluded pairs, where $P$ is the
+set of required pairs defined by Equation~\eqref{eq:required-pairs}. A
+configuration $c$ is \emph{valid} if it contains no excluded pair:
+%
+\begin{equation}
+  \label{eq:valid-configuration}
+  \forall\, e \in E \;:\; e \not\subseteq c .
+\end{equation}
+%
+The excluded pairs change the correctness criterion of
+Equation~\eqref{eq:coverage} in two respects. Every generated configuration must
+be valid, and the excluded pairs are no longer required to be covered. As shown
+in the next subsection, the excluded pairs may also make some further pairs
+impossible to cover. Denoting this set of \emph{uncoverable} pairs by $U$, the
+generated family of configurations $\mathcal{C}$ is correct if and only if all
+its configurations are valid and
+%
+\begin{equation}
+  \label{eq:coverage-excluded}
+  \forall\, p \in P \setminus (E \cup U) \;\;
+  \exists\, c \in \mathcal{C} \;:\; p \subseteq c .
+\end{equation}
+%
+The lower bound of Section~\ref{sec:pairwise-theory} is affected only if some
+pairs of the two largest kinds are excluded or uncoverable. In the specification
+of Kuadrant, the two largest kinds are \texttt{OCP} and \texttt{dnsProvider},
+between which no pair is excluded or uncoverable, so the lower bound remains 32
+configurations.
+
+\subsection{Pairs implied by the exclusions}
+\label{sec:excluded-pairs-implied}
+A pair that is not excluded may still be impossible to cover. Consider the kinds
+$P_1 = \{a, b\}$, $P_2 = \{1, 2\}$ and $P_3 = \{x, y\}$ with the excluded pairs
+$(a, x)$ and $(1, y)$. A configuration containing the pair $(a, 1)$ needs a
+value of $P_3$, but $x$ is excluded with $a$ and $y$ with $1$, so no valid
+configuration contains $(a, 1)$. If such a pair remained among the uncovered
+pairs, the generator could never remove it, and the construction of the pairwise
+matrix would end only when no further unique configuration could be found.
+
+Whether a pair can be covered depends on all the remaining kinds, and in general
+it can only be decided by searching for a valid configuration that contains it.
+The new method \texttt{\_complete\_configuration} performs this search. Starting
+from a partial configuration, it fills the unassigned kinds one by one in a
+depth-first manner, tries only the values that form no excluded pair with the
+values already assigned, and backtracks whenever a kind has no such value left.
+Before the generation starts, the method \texttt{\_remove\_uncoverable\_pairs}
+applies the search to every required pair that is not excluded, removes the
+pairs for which no valid configuration exists from the list of uncovered pairs,
+and reports them by a warning. These pairs form the set $U$ of
+Equation~\eqref{eq:coverage-excluded}. The check is performed only when the
+specification contains excluded pairs, since otherwise every pair can be
+covered.
+
+A value whose pairs are all excluded or uncoverable cannot appear in any valid
+configuration. This happens directly when the value is excluded with every value
+of another kind, but also indirectly: with the excluded pairs $(a, 1)$, $(a, x)$
+and $(2, y)$, the value $a$ requires the values $2$ and $y$, which exclude each
+other. Such a specification is rejected by the new exception
+\texttt{UnusableValue}. Apart from being most likely a mistake in the
+specification, such a value would break the prioritisation, which assumes that
+every value occurs in the matrix and could never meet the share required for it.
+
+\subsection{Changes to the generation algorithm}
+\label{sec:excluded-pairs-algorithm}
+Removing the excluded pairs from the list of uncovered pairs prevents the
+generator from attempting to cover them, but it does not prevent them from
+appearing in a configuration as a by-product. The steps of the construction
+(Section~\ref{sec:existing-solution}) examine only the pairs that a new value
+forms with the main value $A$, or with one further value, but not with all
+values already present in the configuration. Suppose that a configuration being
+constructed already contains the value \texttt{rosa} and the next main value is
+$A = \texttt{ossm3}$. The fourth step searches for a value $B$ such that the
+pair $(A, B)$ is uncovered; the pair $(\texttt{ossm3}, \texttt{arm64})$ is
+uncovered, so the original algorithm adds \texttt{arm64} and the configuration
+contains the excluded pair $(\texttt{rosa}, \texttt{arm64})$.
+
+The generation algorithm was therefore changed so that a value is added to a
+configuration only if it is \emph{compatible} with it. A value $v$ is compatible
+with a partial configuration $c$ if it forms no excluded pair with any value
+already assigned in $c$:
+%
+\begin{equation}
+  \label{eq:compatible}
+  \forall\, u \in c \;:\; \{u, v\} \notin E .
+\end{equation}
+%
+The condition is evaluated by the new method \texttt{\_is\_compatible} and was
+added to the steps of the algorithm as follows:
+%
+\begin{enumerate}
+  \item The first step (\texttt{\_add\_triplet}) is unchanged. Its helper
+        \texttt{\_find\_triplet} already requires every value present in the
+        configuration to form uncovered pairs with both $B$ and $C$, and since
+        the excluded pairs are never among the uncovered pairs, $B$ and $C$ are
+        always compatible.
+  \item The second step (\texttt{\_add\_transitive\_triplet}) requires the pair
+        $(A, B)$ and only one of the pairs $(B, C)$ and $(A, C)$ to be
+        uncovered, so the other one may be excluded, and it does not examine
+        the remaining values of the configuration at all. The step now
+        additionally requires $B$ and $C$ to be compatible with the
+        configuration and the pair $(B, C)$ not to be excluded.
+  \item The third step (\texttt{\_add\_any\_triplet}) deliberately imposes no
+        condition on the main value (Section~\ref{sec:third-step-correction}).
+        Its candidates are now restricted to the values compatible with the
+        configuration. Compatibility does not require an uncovered pair with
+        $A$, only the absence of an excluded pair with the values already
+        assigned, so the restriction does not contradict the intended behaviour
+        of the step. The pairs among $B$, $C$ and $D$ are uncovered and hence
+        not excluded.
+  \item The fourth step examines only the pair $(A, B)$ and now additionally
+        requires $B$ to be compatible with the configuration.
+  \item When the configuration is not complete, the next value of an
+        unrepresented kind is selected either as the most frequent value that
+        occurs in an uncovered pair (\texttt{\_param\_in\_pair}), or, if there
+        is none, by its frequency relative to its weight
+        (\texttt{\_param\_not\_in\_pair}). Both selections now skip the values
+        that are not compatible with the configuration.
+  \item The methods \texttt{\_alter\_configuration} and
+        \texttt{\_create\_configuration}, which replace a duplicate
+        configuration (Section~\ref{sec:existing-solution}), consider only
+        valid configurations.
+\end{enumerate}
+%
+Since every value enters a configuration only if it is compatible with the
+values assigned before it, every generated configuration is valid by
+construction, and the matrix never has to be filtered afterwards.
+
+The restriction to compatible values, however, introduces a situation that the
+original algorithm never encounters: a kind may remain unassigned although none
+of its values is compatible with the partial configuration, even though every
+value on its own can appear in some valid configuration. With the excluded pairs
+$(a, x)$ and $(2, y)$ and the kinds of the previous example, the pair $(a, 2)$
+is uncoverable and removed. Nevertheless, when $a$ is the main value and $2$ is
+selected for the kind $P_2$ by its frequency, the kind $P_3$ has no compatible
+value left. The greedy construction cannot continue from such a \emph{dead
+end}, because it never revises a value once it has been assigned.
+
+A dead end is resolved by the new method \texttt{\_resolve\_dead\_end}. During
+the construction, the pairs of the partial configuration are already marked as
+covered, so the list of uncovered pairs saved at the start of the configuration
+is restored first. The configuration is then built anew: the method takes the
+first uncovered pair that contains the main value $A$ and completes it to a
+valid configuration by the search of \texttt{\_complete\_configuration}, which
+tries the values that form the most uncovered pairs with the configuration
+first. Since the uncoverable pairs were removed before the generation, such a
+completion always exists, and the resulting configuration covers at least the
+chosen pair, so the generation of the pairwise matrix always progresses. If no
+uncovered pair contains $A$, which is the case during prioritisation, the
+configuration is completed from $A$ alone, which is possible because every
+value can appear in some valid configuration. The search, like the rest of the
+algorithm, is deterministic, so the generator still yields the same matrix for
+the same specification.
+
+Figure~\ref{fig:flowchart} summarises the resulting algorithm. It is adapted
+from the flowchart of the generation with prioritisation in Urban's
+thesis~\cite[p.~29]{Urban2024thesis}, whose states keep their positions and
+whose labels were translated using the terminology of this thesis. The states
+whose selection was restricted to compatible values are outlined in blue, and the
+states and transitions added for the excluded pairs are drawn in blue: the
+removal of the excluded and uncoverable pairs and the rejection of unusable
+values before the main loop, and the resolution of a dead end within the
+construction of a configuration.
+
+\begin{figure}[p]
+  \centering
+  \includegraphics[width=\textwidth,height=0.82\textheight,keepaspectratio]{figures/flowchart.pdf}
+  \caption{Flowchart of the generation of configurations with prioritisation
+    after the introduction of excluded pairs, adapted from Figure~6.2
+    in~\cite[p.~29]{Urban2024thesis}. Orange states are unchanged, orange states
+    outlined in blue accept only compatible values, and blue states and
+    transitions are new.}
+  \label{fig:flowchart}
+\end{figure}
+
+For a specification without excluded pairs, every value is compatible, no pair
+is uncoverable and no dead end can occur, so the generator behaves exactly as
+before. This was confirmed by the measurement tool of
+Section~\ref{sec:third-step-measurement}, compared against the preceding commit
+\texttt{102b1d9}: the sizes of the pairwise and of the complete matrices are
+identical for all 300 random specifications, and the test of the exact output
+for the smallest specification passes unchanged.
+
+\subsection{Interaction with weights}
+\label{sec:excluded-pairs-weights}
+The excluded pairs restrict the set of valid configurations, whereas the weights
+prescribe the shares of the values within their kinds. Since the generator
+never repeats a configuration, the two inputs may contradict each other: when a
+value can occur only in a few valid configurations, its required share may be
+unattainable. In such a case, the prioritisation adds configurations until no
+further unique valid configuration can be found and ends with the existing
+warning that no more unique configuration meeting the requirements can be
+generated.
+
+This applies also to a specification without weights, such as that of Kuadrant,
+because the generator then requires equal shares of the values of every kind.
+For the specification of Table~\ref{tab:kuadrant-spec} with the excluded pairs
+of Listing~\ref{lst:excluded-pairs}, 288 of the 384 configurations are valid and
+128 pairs are required. The pairwise matrix contains 32 configurations and thus
+still reaches the lower bound. The value \texttt{arm64}, however, can be combined
+with only half of the values of \texttt{OCP}, so the pairwise matrix contains it
+less often than \texttt{amd64}. To bring both architectures to the required
+share of one half, the prioritisation adds twelve configurations, none of which
+covers a new pair, and the complete matrix comprises 44 configurations. For a
+reduced specification consisting only of the kinds \texttt{OCP}, \texttt{arch}
+and \texttt{istioProvider}, with the same excluded pairs, the required share is
+unattainable: only eight valid configurations contain \texttt{arm64}, and after
+16 configurations of the pairwise matrix and four added by the prioritisation,
+the share of \texttt{arm64} reaches $40\%$ and the generation ends with the
+warning. For specifications that combine excluded pairs with no weights, the
+prioritisation thus enlarges the matrix without improving its coverage.
+
+\subsection{Tests}
+\label{sec:excluded-pairs-tests}
+The excluded pairs are covered by a new test module,
+\texttt{test\_excluded\_pairs.py}, which, in keeping with the rest of the suite,
+uses placeholder kinds $P_1, P_2, \dots$ and values. Its 23 test cases verify
+that no generated configuration contains an excluded pair while every other pair
+is covered, for specifications of two to five kinds given in both \gls{JSON} and
+\gls{YAML}, one of which has the same sizes of kinds as the specification of
+Kuadrant; that the excluded pairs are respected also by the configurations added
+during prioritisation; that an uncoverable pair is reported by a warning and left
+out; that a value which cannot appear in any configuration, directly or through
+a chain of excluded pairs, is rejected; that malformed excluded pairs, pairs of
+values that do not exist among the parameters, and pairs of values of the same
+kind are rejected with the corresponding message; and that a duplicate pair is
+reported.
+
+During the development, the implementation was additionally verified on 200
+random specifications with two to six kinds of two to five values and with up to
+a fifth of their pairs excluded. For each specification, the test asserts that
+the generation terminates, that no configuration contains an excluded pair, and
+that every pair that is neither excluded nor uncoverable is covered, and it
+confirms by enumerating the full matrix that every pair reported as uncoverable
+indeed occurs in no valid configuration. Of the 200 specifications, 49 were
+rejected because of an unusable value, 46 contained uncoverable pairs, and a dead
+end was resolved 176 times in 43 of them. Since randomised inputs are not suited
+to unit testing, this test is kept in the module for future verification but is
+skipped by default. The complete suite comprises 91 passing tests and one
+skipped test.
+
 \chapter{Test automation}
 \label{ch:test-automation}
 Into into chapter
@@ -2287,6 +2608,11 @@ correction of its handling in the ratio check
 An end-to-end test that starts the installed command \texttt{pairwise} in a
 separate process, so that defects in the entry point are detected by the test
 suite (Sections~\ref{sec:tsi-validity} and~\ref{sec:packaging-tests}).
+
+An option that disables the prioritisation for specifications without weights,
+whose implicit equal shares may conflict with the excluded pairs and enlarge the
+matrix without improving its coverage
+(Section~\ref{sec:excluded-pairs-weights}).
 
 \chapter*{Conclusion}
 \addcontentsline{toc}{chapter}{Conclusion}
