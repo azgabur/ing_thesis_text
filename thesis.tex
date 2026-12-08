@@ -346,9 +346,9 @@ built into OpenShift.
 
 The specification of parameters for Kuadrant, which is used as input of the
 generator throughout this thesis, is derived from this matrix and summarised in
-Table~\ref{tab:kuadrant-spec}. It consists of five kinds with nineteen values
+Table~\ref{tab:kuadrant-spec}. It consists of four kinds with sixteen values
 in total, and its full matrix thus comprises
-$8 \cdot 2 \cdot 2 \cdot 4 \cdot 3 = 384$ configurations.
+$8 \cdot 2 \cdot 2 \cdot 4 = 128$ configurations.
 
 \begin{table}[htbp]
   \centering
@@ -356,16 +356,14 @@ $8 \cdot 2 \cdot 2 \cdot 4 \cdot 3 = 384$ configurations.
     \hline
     Kind & Values & Origin in the matrix \\
     \hline
-    \texttt{OCP} & \texttt{rosa}, \texttt{osd}, \texttt{gcp}, \texttt{aro},
-      \texttt{4.19}, \texttt{4.20}, \texttt{4.21}, \texttt{4.22}
+    \texttt{OCP} & \texttt{rosa}, \texttt{osd-aws}, \texttt{osd-gcp},
+      \texttt{aro}, \texttt{4.19}, \texttt{4.20}, \texttt{4.21}, \texttt{4.22}
       & OpenShift platforms and versions \\
     \texttt{arch} & \texttt{amd64}, \texttt{arm64} & chipset architectures \\
-    \texttt{istioProvider} & \texttt{ossm3}, \texttt{ocp}
+    \texttt{istioProvider} & \texttt{ossm3}, \texttt{built-in}
       & Gateway \gls{API} provider \\
     \texttt{dnsProvider} & \texttt{dns-aws}, \texttt{dns-gcp},
       \texttt{dns-azure}, \texttt{dns-coredns} & \gls{DNS} providers \\
-    \texttt{redisDb} & \texttt{redis}, \texttt{valkey}, \texttt{dragonfly}
-      & data stores for rate limiting \\
     \hline
   \end{tabular}
   \caption{Specification of parameters for Kuadrant.}
@@ -374,10 +372,11 @@ $8 \cdot 2 \cdot 2 \cdot 4 \cdot 3 = 384$ configurations.
 
 The kind \texttt{OCP} merges the platform and its version into a single kind.
 Its values are the managed offerings Red Hat OpenShift Service on AWS
-(\texttt{rosa}), OpenShift Dedicated (\texttt{osd}), Azure Red Hat OpenShift
-(\texttt{aro}) and OpenShift on Google Cloud Platform (\texttt{gcp}), and
-selected versions of the self-managed OpenShift Container Platform. The values
-\texttt{rosa}, \texttt{osd}, \texttt{gcp} and \texttt{aro} carry no version:
+(\texttt{rosa}), OpenShift Dedicated on Amazon Web Services (\texttt{osd-aws}),
+OpenShift Dedicated on Google Cloud Platform (\texttt{osd-gcp}) and Azure Red
+Hat OpenShift (\texttt{aro}), and selected versions of the self-managed
+OpenShift Container Platform. The values \texttt{rosa}, \texttt{osd-aws},
+\texttt{osd-gcp} and \texttt{aro} carry no version:
 each is a shorthand for the latest version of OpenShift deployed with the
 respective managed solution, such as OpenShift Dedicated or Red Hat OpenShift
 Service on AWS. The kind \texttt{arch}
@@ -385,18 +384,27 @@ uses the names \texttt{amd64} and \texttt{arm64} of the container ecosystem for
 the architectures x86\_64 and aarch64. The kind \texttt{istioProvider}
 distinguishes the two Gateway \gls{API} providers described above, the
 OpenShift Service Mesh~3 operator (\texttt{ossm3}) and the implementation
-built into OpenShift (\texttt{ocp}). The kind \texttt{dnsProvider} contains the
+built into OpenShift (\texttt{built-in}). The kind \texttt{dnsProvider} contains the
 three cloud \gls{DNS} providers of the matrix and, in addition, CoreDNS, which
 the upstream project supports~\cite{kuadrant-dns-providers} although the
-product matrix does not list it. The kind \texttt{redisDb} contains Redis,
-Valkey and Dragonfly; Amazon ElastiCache is not included as its functionality covered by the other three databases. 
+product matrix does not list it.
 The values denote components rather than versions as at release time the components are tested with the latest version only.
+
+The data stores for rate limiting listed in Table~\ref{tab:rhcl-matrix} are
+deliberately not represented by a kind. The test suite deploys Redis, Valkey
+and Dragonfly side by side on every cluster, and its tests of the rate limiting
+storage are parametrised over all three of them, so every configuration of the
+matrix already exercises each data store
+(Section~\ref{sec:pipeline-matrix-relation}). Amazon ElastiCache is not tested
+separately, as its functionality is covered by the other three data stores. A
+kind of data stores would therefore only multiply the full matrix by three and
+enlarge the pairwise matrix without increasing the actual coverage.
 
 Not every combination of these values describes a configuration that can be
 deployed. According to Table~\ref{tab:rhcl-matrix}, the aarch64 architecture is
 supported only on the self-managed OpenShift Container Platform, so the value
 \texttt{arm64} cannot be combined with any of the managed offerings
-\texttt{rosa}, \texttt{osd}, \texttt{gcp} and \texttt{aro}. A configuration
+\texttt{rosa}, \texttt{osd-aws}, \texttt{osd-gcp} and \texttt{aro}. A configuration
 containing such a pair cannot be
 tested at all. Removing infeasible configurations from a generated matrix
 afterwards is no remedy, since valid pairs covered only by the removed
@@ -451,11 +459,11 @@ differences can be summarised as follows.
     \hline
     Property & 3scale 2.13 & Kuadrant \\
     \hline
-    Number of kinds & 7 & 5 \\
-    Number of values & 23 & 19 \\
+    Number of kinds & 7 & 4 \\
+    Number of values & 23 & 16 \\
     Two largest kinds & \texttt{OpenShift} (6), \texttt{DB} (5)
       & \texttt{OCP} (8), \texttt{dnsProvider} (4) \\
-    Size of the full matrix & 2,160 & 384 \\
+    Size of the full matrix & 2,160 & 128 \\
     Kinds describe & deployment of the product, cluster, installation
       scenario & platform and integrated external services \\
     Weights & derived from customer data & none \\
@@ -481,10 +489,13 @@ kinds of Kuadrant, by contrast, describe exclusively the platform and the
 external services with which Kuadrant integrates, and none of them describes a
 deployment option of Kuadrant itself. This reflects the nature of the project
 described in Section~\ref{sec:kuadrant}, whose functionality is realised
-through the gateway provider, the \gls{DNS} provider and the data store.
+through the gateway provider, the \gls{DNS} provider and the data store. The
+data store, although an integrated external service, is not a kind, because
+every configuration is tested with all supported data stores
+(Section~\ref{sec:kuadrant-matrix}).
 
 \paragraph{Size.} The specification of Kuadrant has fewer kinds and values, and
-its full matrix is less than a fifth of the full matrix of 3scale. A single
+its full matrix is less than a tenth of the full matrix of 3scale. A single
 configuration of Kuadrant is not cheaper to test, however. The kind
 \texttt{OCP} includes managed services of three cloud providers, and the cloud
 \gls{DNS} providers require credentials for an account with the respective
@@ -571,7 +582,7 @@ cases~\cite[p.~40]{istqb-ctfl-v4}. Applied to a testing matrix, Each Choice
 coverage requires every value to appear in at least one configuration. For the
 specification of Kuadrant (Table~\ref{tab:kuadrant-spec}), it can be satisfied
 by as few as eight configurations, the number of values of its largest kind,
-whereas the full matrix comprises 384 configurations. The former leaves every
+whereas the full matrix comprises 128 configurations. The former leaves every
 interaction between two components untested; the latter is infeasible.
 
 The definitions in this section follow the thesis of Urban~\cite{Urban2024thesis},
@@ -675,7 +686,7 @@ The model of Section~\ref{sec:pairwise-theory} maps directly onto the matrix of
 Kuadrant. Every row of Table~\ref{tab:kuadrant-spec} is a kind, its entries are
 the values, and a configuration describes a single test environment: a cluster
 of the given platform and architecture with the given Gateway \gls{API}
-provider, \gls{DNS} provider and data store. The values are categorical labels
+provider and \gls{DNS} provider. The values are categorical labels
 of components, which is exactly the role values play in the generator
 (Section~\ref{sec:formats-validation}), and every pair of values from two
 different kinds corresponds to an interaction of two components that a defect
@@ -696,12 +707,12 @@ specifications without weights.
     \hline
     Quantity & 3scale 2.13 & Kuadrant \\
     \hline
-    Size of the full matrix                 & 2,160 & 384 \\
-    Number of required pairs $|P|$          & 219   & 132 \\
+    Size of the full matrix                 & 2,160 & 128 \\
+    Number of required pairs $|P|$          & 219   & 84 \\
     Minimum size for Each Choice coverage   & 6     & 8 \\
     Lower bound for pairwise coverage       & 30    & 32 \\
     Size of the generated pairwise matrix   & 30    & 32 \\
-    Reduction against the full matrix       & $98.6\%$ & $91.7\%$ \\
+    Reduction against the full matrix       & $98.6\%$ & $75.0\%$ \\
     \hline
   \end{tabular}
   \caption{Size of the pairwise matrix for the specifications of 3scale~2.13
@@ -717,7 +728,7 @@ prioritisation adds configurations until the frequencies of the values meet the
 weights~\cite[p.~33]{Urban2024thesis}. The comparison illustrates the property
 derived in Section~\ref{sec:pairwise-theory}: the size of a pairwise matrix is
 governed by its two largest kinds rather than by the number of kinds. Although
-the full matrix of Kuadrant is less than a fifth of that of 3scale, its
+the full matrix of Kuadrant is less than a tenth of that of 3scale, its
 pairwise matrix is slightly larger, because its largest kind, \texttt{OCP},
 contains eight values. Every further value of \texttt{OCP} adds at least four
 configurations to the lower bound, one for each value of \texttt{dnsProvider}.
@@ -732,7 +743,7 @@ model expressible; the specification used in this thesis nevertheless keeps the
 merged kind.
 
 Pairwise testing therefore suits the matrix of Kuadrant for three reasons.
-First, the reduction from 384 to 32 configurations makes the matrix feasible
+First, the reduction from 128 to 32 configurations makes the matrix feasible
 while still covering every interaction of two components, which Each Choice
 coverage would not. Second, the generator is deterministic, so the same
 specification always yields the same matrix, and a matrix generated in an
@@ -1472,8 +1483,8 @@ optional \texttt{Weights} mappings, as shown in Listing~\ref{lst:yaml-input}.
 \begin{lstlisting}[caption={Specification of parameters in YAML.},label={lst:yaml-input}]
 Parameters:
   OCP: ["4.20", "4.21", rosa]   # versions quoted to remain strings
-  istioProvider: [ossm3, ocp]
-  redisDb: [redis, valkey, dragonfly]
+  istioProvider: [ossm3, built-in]
+  dnsProvider: [dns-aws, dns-gcp, dns-coredns]
 Weights:
   ossm3: 2
 \end{lstlisting}
@@ -1556,11 +1567,11 @@ supported:
 \begin{lstlisting}[caption={Generated configurations in the YAML output format (abridged).},label={lst:yaml-output}]
 Configurations:
 - OCP: '4.20'
-  istioProvider: ocp
-  redisDb: redis
-- OCP: rosa
+  istioProvider: built-in
+  dnsProvider: dns-coredns
+- OCP: '4.20'
   istioProvider: ossm3
-  redisDb: valkey
+  dnsProvider: dns-gcp
 \end{lstlisting}
 %
 Since all values are strings, the serialiser quotes those that would otherwise
@@ -2326,13 +2337,13 @@ architecture \texttt{arm64} on the managed offerings.
 %
 \begin{lstlisting}[caption={Excluded pairs in the specification of Kuadrant (abridged).},label={lst:excluded-pairs}]
 Parameters:
-  OCP: [rosa, osd, gcp, aro, "4.19", "4.20", "4.21", "4.22"]
+  OCP: [rosa, osd-aws, osd-gcp, aro, "4.19", "4.20", "4.21", "4.22"]
   arch: [amd64, arm64]
   ...
 ExcludedPairs:
   - [rosa, arm64]
-  - [osd, arm64]
-  - [gcp, arm64]
+  - [osd-aws, arm64]
+  - [osd-gcp, arm64]
   - [aro, arm64]
 \end{lstlisting}
 %
@@ -2544,8 +2555,8 @@ generated.
 This applies also to a specification without weights, such as that of Kuadrant,
 because the generator then requires equal shares of the values of every kind.
 For the specification of Table~\ref{tab:kuadrant-spec} with the excluded pairs
-of Listing~\ref{lst:excluded-pairs}, 288 of the 384 configurations are valid and
-128 pairs are required. The pairwise matrix contains 32 configurations and thus
+of Listing~\ref{lst:excluded-pairs}, 96 of the 128 configurations are valid and
+80 pairs are required. The pairwise matrix contains 32 configurations and thus
 still reaches the lower bound. The value \texttt{arm64}, however, can be combined
 with only half of the values of \texttt{OCP}, so the pairwise matrix contains it
 less often than \texttt{amd64}. To bring both architectures to the required
@@ -2559,6 +2570,19 @@ the share of \texttt{arm64} reaches $40\%$ and the generation ends with the
 warning. For specifications that combine excluded pairs with no weights, the
 prioritisation thus enlarges the matrix without improving its coverage.
 
+For this reason, the matrix of Kuadrant is generated with the option
+\texttt{-m~1}, i.e.\ with a margin of $1$. The margin bounds the term of the
+\gls{KL} divergence computed for each value (Section~\ref{sec:existing-solution}),
+and in the pairwise matrix of Kuadrant the largest such term, that of
+\texttt{amd64} with a share of $62.5\%$ against the required $50\%$, amounts to
+only about $0.14$. With the margin of $1$, the ratio check is therefore
+satisfied as soon as all pairs are covered, the prioritisation adds no
+configuration, and the generated matrix consists of the 32 configurations of
+the pairwise matrix. The margin does not disable the prioritisation in general,
+since the term of a strongly over-represented value with a small required share
+may exceed $1$, but for a matrix obtained by the pairwise generation of a
+specification without weights it has this effect in practice.
+
 \subsection{Tests}
 \label{sec:excluded-pairs-tests}
 The excluded pairs are covered by a new test module,
@@ -2566,8 +2590,8 @@ The excluded pairs are covered by a new test module,
 uses placeholder kinds $P_1, P_2, \dots$ and values. Its 23 test cases verify
 that no generated configuration contains an excluded pair while every other pair
 is covered, for specifications of two to five kinds given in both \gls{JSON} and
-\gls{YAML}, one of which has the same sizes of kinds as the specification of
-Kuadrant; that the excluded pairs are respected also by the configurations added
+\gls{YAML}, one of which has the sizes of kinds of the specification of
+Kuadrant extended by a further kind of three values; that the excluded pairs are respected also by the configurations added
 during prioritisation; that an uncoverable pair is reported by a warning and left
 out; that a value which cannot appear in any configuration, directly or through
 a chain of excluded pairs, is rejected; that malformed excluded pairs, pairs of
@@ -2806,9 +2830,10 @@ The \texttt{matrix} feature deserves a remark in the context of this thesis.
 Given lists of values for several parameters, it creates a TaskRun for every
 combination of them, so that two platforms and two browsers yield four
 TaskRuns~\cite{tekton-matrix}. It is thus Tekton's built-in support for matrix
-testing, but it generates the full matrix, which for Kuadrant would mean 384
-combinations, while the number of combinations is limited to 256 by
-default~\cite{tekton-matrix}. Explicit combinations can be listed in the field
+testing, but it generates the full matrix, which for Kuadrant would mean 128
+combinations, four times as many as the pairwise matrix. Moreover, the number
+of combinations is limited to 256 by default~\cite{tekton-matrix}, a limit that
+a single further kind of more than two values would already exceed. Explicit combinations can be listed in the field
 \texttt{include} instead, which allows an externally generated set of
 configurations to be expressed. The feature is, however, still in beta and has to
 be enabled explicitly, and it fans out a single task, while a configuration of
@@ -3096,13 +3121,15 @@ cluster without internet access is tested by \texttt{test-disconnected}.
 
 \subsection{Relation to the testing matrix}
 \label{sec:pipeline-matrix-relation}
-Four of the five kinds of the specification in Table~\ref{tab:kuadrant-spec}
-correspond to a choice of pipeline or to the value of a pipeline parameter, as
-summarised in Table~\ref{tab:kinds-parameters}. The kind \texttt{redisDb} is an
-exception. All three of its values are deployed on every cluster by
-\texttt{helm-deploy}, and the tests of the Limitador storage and of global rate
-limiting in the test suite are parametrised over Redis, Dragonfly and Valkey, so
-every run tests all of them~\cite{kuadrant-testsuite}. A single configuration of
+Every kind of the specification in Table~\ref{tab:kuadrant-spec}
+corresponds to a choice of pipeline or to the value of a pipeline parameter, as
+summarised in Table~\ref{tab:kinds-parameters}. The data stores for rate
+limiting, which the specification deliberately omits
+(Section~\ref{sec:kuadrant-matrix}), require no such choice. All three of them
+are deployed on every cluster by \texttt{helm-deploy}, and the tests of the
+Limitador storage and of global rate limiting in the test suite are
+parametrised over Redis, Dragonfly and Valkey, so every run tests all of
+them~\cite{kuadrant-testsuite}. A single configuration of
 the matrix can therefore already be tested by starting the right pipeline with
 the right parameters.
 
@@ -3113,8 +3140,8 @@ the right parameters.
     Kind & Realisation in the pipelines \\
     \hline
     \texttt{OCP} & versions: parameter \texttt{installer-version} of
-      \texttt{test-nightly} and \texttt{test-ocp-aws}; \texttt{osd},
-      \texttt{gcp}, \texttt{rosa}: parameter \texttt{cluster-type} of
+      \texttt{test-nightly} and \texttt{test-ocp-aws}; \texttt{osd-aws},
+      \texttt{osd-gcp}, \texttt{rosa}: parameter \texttt{cluster-type} of
       \texttt{test-osd}; \texttt{aro}: pipeline \texttt{test-aro} \\
     \texttt{arch} & parameter \texttt{installer-arch} of the pipelines that
       provision clusters with \texttt{osia} \\
@@ -3123,8 +3150,6 @@ the right parameters.
     \texttt{dnsProvider} & Secret named by the environment variable
       \texttt{KUADRANT\_\allowbreak CONTROL\_\allowbreak PLANE\_\_\allowbreak provider\_\allowbreak secret} in
       \texttt{additional-env} \\
-    \texttt{redisDb} & none; all values are deployed by \texttt{helm-deploy}
-      and tested in every run \\
     \hline
   \end{tabular}
   \caption{Realisation of the kinds of the Kuadrant specification
@@ -3167,7 +3192,8 @@ suite (Sections~\ref{sec:tsi-validity} and~\ref{sec:packaging-tests}).
 
 An option that disables the prioritisation for specifications without weights,
 whose implicit equal shares may conflict with the excluded pairs and enlarge the
-matrix without improving its coverage
+matrix without improving its coverage; at present, the same effect is achieved
+for Kuadrant only indirectly by a margin of $1$
 (Section~\ref{sec:excluded-pairs-weights}).
 
 \chapter*{Conclusion}
