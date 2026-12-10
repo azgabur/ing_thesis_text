@@ -412,8 +412,6 @@ configurations would remain untested~\cite[pp.~1--2]{prow2015}. Such
 dependencies have to be respected by the generator itself, which motivates the
 excluded pairs described in Section~\ref{sec:excluded-pairs}.
 
-!!TODO!! Better explain the OCP parameter and managed openshifts. Also mention upgrades!
-
 \subsection{Comparison with the 3scale matrix}
 \label{sec:matrix-comparison}
 Urban applied the generator to release~2.13 of 3scale, an \gls{API} management
@@ -841,20 +839,6 @@ handling of zero weights during prioritisation, was revealed later by the debug
 logging introduced in Section~\ref{sec:logging} and is described in
 Section~\ref{sec:logging-zero-weight}.
 
-% TODO: what else is missing in the existing solution
-\section{}
-TODO start
-1. Weights do not work. Prioritization of specific configuration should be improved.
-2. Mandatory pairs, Exluded pairs, max occurances of confuguration as opposed to weights - algorithm is simplified, does not have constrians
-3. json input -> yaml input
-4. Tekton plugin which would run pipeline(s) for achieving the testing of configurations
-5. Architecture support
-    - logging "loguru"
-    - pipenv pytrhon packaging
-    - exceptions refactor
-6. Dockerize
-7. Tests + github actions
-TODO end
 \section{Refactoring tests}
 \label{sec:test-suite-improvements}
 The generator described in Section~\ref{sec:existing-solution} produces a set
@@ -2621,8 +2605,9 @@ configurations. Section~\ref{sec:cicd} introduces continuous integration,
 continuous delivery and the pipelines that implement them, and relates them to
 test automation as described by the \gls{ISTQB} syllabus.
 Section~\ref{sec:tekton} describes Tekton, the Kubernetes-native framework in
-which the pipelines of the Kuadrant project are written.
-Section~\ref{sec:kuadrant-pipelines} describes how the Kuadrant quality
+which the pipelines of the Kuadrant project are written, and
+Section~\ref{sec:reportportal} describes ReportPortal, the platform in which
+their test results are stored. Section~\ref{sec:kuadrant-pipelines} describes how the Kuadrant quality
 engineering team uses these pipelines to provision clusters, deploy Kuadrant,
 run the test suite and collect its results, and identifies what is missing for
 the automated matrix testing defined in Section~\ref{sec:matrix-testing}.
@@ -2842,6 +2827,56 @@ clusters to their deletion. The integration described in
 Section~\ref{sec:generator-tekton} therefore works at the level of entire
 pipelines.
 
+\section{ReportPortal}
+\label{sec:reportportal}
+Test results produced by pipelines have to be stored and evaluated somewhere
+beyond the logs of the individual runs. The Kuadrant quality engineering team
+uses ReportPortal for this purpose, an open-source platform for the collection
+and analysis of the results of automated tests, distributed under the Apache
+License~2.0~\cite{reportportal-github}. ReportPortal is a server application
+consisting of several services, among them a back end providing a REST
+\gls{API}, a web user interface and a service for the analysis of
+failures~\cite{reportportal-github}. The team operates its own instance, whose
+address and access token are passed to the pipelines in a Secret
+(Section~\ref{sec:kuadrant-pipelines}).
+
+The results are organised into projects, and within a project into
+\emph{launches}. A launch is the collection of all tests reported from a single
+test execution~\cite{reportportal-glossary}. It consists of test items, i.e.\
+suites, tests and steps, together with their logs and attachments. Launches and
+test items can be labelled with \emph{attributes}, key--value labels by which
+the results can be categorised, grouped and filtered and on which the widgets of
+the dashboards can be based~\cite{reportportal-glossary}. ReportPortal moreover
+keeps the history of every test across launches, so its results can be
+followed over successive executions, for instance from one nightly run to the
+next, and unstable tests can be identified~\cite{reportportal-history}.
+
+A substantial part of ReportPortal concerns the triage of failures. Every
+failed test item is assigned a defect type, initially \enquote{To
+investigate}, which a person later changes to \enquote{Product bug},
+\enquote{Automation bug}, \enquote{System issue} or \enquote{No
+defect}~\cite{reportportal-investigation}. The auto-analysis assigns defect
+types automatically, using machine learning based on the failures investigated
+previously~\cite{reportportal-auto-analysis}. For matrix testing, this
+distinction is essential: a failure observed on only one platform may be a
+defect of the product on that platform, or merely a problem of the test
+environment.
+
+Results can be sent to ReportPortal during the test run by agents integrated
+into test frameworks, or imported afterwards from files in the JUnit \gls{XML}
+format, which are stored as a launch~\cite{reportportal-import}. The Kuadrant
+pipelines use the latter approach through \texttt{rptool}, an internal tool
+created by the Kuadrant quality engineering team for uploading the results of
+the test suite to ReportPortal. The tool is not public and is distributed only
+as the container image \texttt{quay.io/kuadrant/rptool}
+(Section~\ref{sec:pipeline-images}). Its command \texttt{rptool write} reads the
+JUnit \gls{XML} files written by the test suite and reports them as a launch of
+the given name and description, and the command \texttt{rptool attach} attaches
+the debugging resources collected by the test suite to the launch. The address
+of the instance, the project and the access token are passed to the tool in
+environment variables. Besides uploading, \texttt{rptool} offers a small
+querying functionality for retrieving information about existing launches.
+
 \section{Tekton pipelines in the Kuadrant project}
 \label{sec:kuadrant-pipelines}
 The pipelines of the Kuadrant quality engineering team are maintained in the
@@ -2921,8 +2956,9 @@ The tasks of the Kuadrant pipelines use three kinds of images:
         tasks that log in to the cluster under test, collect information about
         it and run the tests. Its tag is a parameter of every test pipeline,
         \texttt{unstable} by default.
-  \item \textbf{The rptool image} \texttt{quay.io/kuadrant/rptool} contains a
-        small client that uploads the test results to ReportPortal.
+  \item \textbf{The rptool image} \texttt{quay.io/kuadrant/rptool} contains
+        \texttt{rptool}, the client that uploads the test results to
+        ReportPortal (Section~\ref{sec:reportportal}).
 \end{itemize}
 
 \subsection{The basic test pipeline}
@@ -2984,8 +3020,8 @@ results are written as JUnit \gls{XML} files into the workspace. The make
 command is deliberately followed by \texttt{|| true}, so a failing test does not
 fail the task. A failed test is a result to be reported, not a failure of the
 pipeline, and the pipeline should continue to the next test target. Finally,
-\texttt{rptool-upload} uploads the JUnit files to ReportPortal, a test
-reporting dashboard~\cite{reportportal}, as a \emph{launch} whose name and
+\texttt{rptool-upload} uploads the JUnit files with \texttt{rptool} to
+ReportPortal (Section~\ref{sec:reportportal}) as a launch whose name and
 project are given by parameters, and attaches the debugging resources collected
 by the test suite. As a \texttt{finally} task, it runs even if one of the
 previous tasks fails, and its \texttt{when} expression allows the upload to be
@@ -3173,15 +3209,389 @@ in the following section.
 
 \section{Integration of generator and Tekton}
 \label{sec:generator-tekton}
-% TODO: describe the integration of the generator with the pipelines.
+This section describes the integration of the generator with the Tekton
+pipelines of the Kuadrant project, which closes the gaps identified in
+Section~\ref{sec:pipeline-matrix-relation}. The integration consists of a new
+pipeline, \texttt{test-matrix}, and two new tasks, \texttt{pairwise-generate}
+and \texttt{run-matrix-configurations}, which the author developed in the
+repository \texttt{Kuadrant/testsuite-pipelines}~\cite{testsuite-pipelines}.
+Together they implement all three steps of automated matrix testing as defined
+in Section~\ref{sec:matrix-testing}: a single run of the pipeline generates the
+matrix from a specification, starts the testing of every generated
+configuration and gathers the results of all of them in ReportPortal.
 
-\chapter{Evaluation}
-Example of generated configurations and tekton pipeline runs for single release of Kuadrant.
+\subsection{Design}
+\label{sec:integration-design}
+The central design decision concerns the unit of execution. As shown in
+Section~\ref{sec:pipeline-matrix-relation}, every configuration of the matrix
+can already be tested by one of the existing pipelines \texttt{test-osd},
+\texttt{test-aro} and \texttt{test-ocp-aws} with suitable parameters. These
+pipelines provision a cluster, deploy Kuadrant, run the test suite, upload the
+results and delete the cluster, and they are maintained and used by the team
+independently of the matrix. The integration therefore does not define a new
+sequence of tasks for a configuration, but starts the existing pipelines, one
+PipelineRun for every configuration. A configuration of the matrix is thus
+tested in exactly the same way as when the pipeline is started by hand, and
+every improvement of these pipelines benefits matrix testing without any change
+to the integration.
+
+Several mechanisms for starting pipelines from a pipeline were considered. The
+\texttt{matrix} feature of Tekton fans out a single task rather than a whole
+pipeline (Section~\ref{sec:tekton-control-flow}). Tekton also offers
+\emph{Pipelines in Pipelines}, in which a task of a pipeline references another
+pipeline and produces a child PipelineRun owned by the parent. This feature,
+however, is in the alpha stage and has to be enabled by a feature
+flag~\cite{tekton-pipelines-in-pipelines}, and the child PipelineRuns are fixed
+by the definition of the parent pipeline, whereas their number and parameters
+are only known once the matrix has been generated. Tekton Triggers could start
+a PipelineRun for every configuration in response to an
+event~\cite{tekton-triggers}, but the runs would then have no common parent
+through which their progress and outcome could be followed. Finally, an
+orchestrator outside the cluster, for example a GitHub Actions workflow, would
+require the credentials of the cluster to leave it. The chosen solution is
+therefore a parent pipeline with a task that creates the child PipelineRuns
+directly through the Kubernetes \gls{API}, in the same way as a user creating a
+PipelineRun from a manifest (Section~\ref{sec:tekton-building-blocks}). Because
+PipelineRuns are ordinary namespaced resources, this requires only standard
+Kubernetes permissions and no feature of Tekton beyond its stable \gls{API}.
+
+The second decision concerns the clusters. Of the four kinds of the
+specification, only \texttt{OCP} and \texttt{arch} determine the cluster
+itself. The kind \texttt{istioProvider} requires only a new deployment of
+Kuadrant, and \texttt{dnsProvider} only a different environment variable of the
+test suite (Table~\ref{tab:kinds-parameters}). Configurations sharing the
+platform and the architecture could thus be tested one after another on a
+single cluster. The integration nevertheless provisions a new cluster for every
+configuration. A fresh cluster ensures that the result of a configuration is
+not influenced by residues of a previous one, such as resources that an
+uninstallation failed to remove. The configurations moreover remain independent
+of each other: they can be executed in parallel and in any order, and a failure
+of one of them does not affect the others. The price is a longer total
+duration and higher costs of the cloud resources, which are kept under control
+by the concurrency limit described in Section~\ref{sec:integration-scheduling}.
+
+The third decision concerns where the knowledge of the pipelines is placed.
+The generator is kept unaware of Tekton: it produces configurations consisting
+of generic labels, and the translation of these labels into pipelines and their
+parameters belongs to the pipelines repository. The generator thus remains
+applicable to other products, such as 3scale, for which it was originally
+developed~\cite{Urban2024thesis}, and a change of a pipeline parameter does not
+require a new version of the generator.
+
+\subsection{Structure of the pipeline}
+\label{sec:integration-structure}
+The pipeline \texttt{test-matrix} consists of two tasks, shown in
+Figure~\ref{fig:matrix-pipeline}. The task \texttt{pairwise-generate} generates
+the matrix, and the task \texttt{run-matrix-configurations} translates the
+configurations into PipelineRuns of the existing pipelines, starts them and
+waits for their completion. The matrix is passed between the two tasks as the
+file \texttt{configurations.json} in the shared workspace. A result
+(Section~\ref{sec:tekton-building-blocks}) would be the more idiomatic means for
+passing data between tasks, but its size is limited to 4096 bytes, and the
+matrix of Kuadrant in the \gls{JSON} format already occupies 3985 bytes, so a
+single additional configuration or value would exceed the limit.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+      font=\scriptsize\ttfamily,
+      task/.style={draw, rounded corners=2pt, minimum height=4.6mm,
+                   minimum width=36mm, inner sep=1.5pt, fill=white},
+      run/.style={task, minimum width=28mm},
+      >={Stealth[length=1.6mm]}, ->,
+      node distance=4mm and 4mm]
+    \node[task] (gen) {pairwise-generate};
+    \node[task, below=of gen] (dispatch) {run-matrix-configurations};
+    \draw (gen) -- node[right, font=\scriptsize\rmfamily] {\texttt{configurations.json} in the workspace} (dispatch);
+    \node[draw, dotted, rounded corners, fit=(gen)(dispatch), inner sep=2mm,
+          label={[font=\scriptsize\rmfamily]left:\texttt{test-matrix}}] {};
+    \node[run] (c1) at ($(dispatch.south)+(-3.4,-1.3)$) {test-ocp-aws};
+    \node[run] (c2) at ($(dispatch.south)+(0,-1.3)$) {test-osd};
+    \node[run] (c3) at ($(dispatch.south)+(3.4,-1.3)$) {test-aro};
+    \foreach \c in {c1,c2,c3} { \draw[dashed] (dispatch.south) -- (\c.north); }
+    \node[font=\scriptsize\rmfamily, below=2mm of c2]
+      {one PipelineRun per configuration, at most \texttt{concurrency} at a time};
+  \end{tikzpicture}
+  \caption{Structure of the pipeline \texttt{test-matrix}. The solid arrow means
+    that a task runs after another one; the dashed arrows denote PipelineRuns of
+    the existing pipelines created by the task \texttt{run-matrix-configurations},
+    each of which provisions its own cluster, deploys Kuadrant, runs the test
+    suite, uploads the results and deletes the cluster.}
+  \label{fig:matrix-pipeline}
+\end{figure}
+
+The parameters of the pipeline are summarised in
+Table~\ref{tab:matrix-parameters}. Besides them, the pipeline accepts the
+parameters of the Kuadrant installation and of the test suite known from the
+other test pipelines, such as the operator catalog image, the channel, the
+image of the test suite and additional environment variables, which are passed
+unchanged to every child PipelineRun. As in the other pipelines of the
+repository, the pipeline and its tasks are deployed together by a single
+\texttt{kubectl apply -k} command; the pipelines \texttt{test-osd},
+\texttt{test-aro} and \texttt{test-ocp-aws} have to be deployed in the same
+namespace.
+
+\begin{table}[htbp]
+  \centering
+  \begin{tabular}{l>{\raggedright\arraybackslash}p{0.2\textwidth}>{\raggedright\arraybackslash}p{0.45\textwidth}}
+    \hline
+    Parameter & Default & Meaning \\
+    \hline
+    \texttt{pairwise-cm} & -- & ConfigMap with the specification of parameters \\
+    \texttt{pairwise-image} & \texttt{quay.io/\allowbreak rhn\_support\_azgabur/\allowbreak pairwise:latest}
+      & container image of the generator \\
+    \texttt{concurrency} & \texttt{4} & maximum number of configurations tested
+      at the same time \\
+    \texttt{pipeline-timeout} & \texttt{3h} & timeout of every child
+      PipelineRun \\
+    \texttt{make-target} & \texttt{test} & make target of the test suite run
+      for every configuration \\
+    \texttt{launch-name} & \texttt{pairwise-matrix} & prefix of the names of
+      the ReportPortal launches \\
+    \texttt{rp-project} & \texttt{testsuite} & ReportPortal project \\
+    \texttt{upload-results} & \texttt{true} & upload of the results to
+      ReportPortal \\
+    \texttt{cleanup} & \texttt{true} & deletion of the clusters after the
+      tests \\
+    \hline
+  \end{tabular}
+  \caption{Parameters of the pipeline \texttt{test-matrix} (parameters passed
+    unchanged to the child PipelineRuns omitted).}
+  \label{tab:matrix-parameters}
+\end{table}
+
+\subsection{Generation of the matrix}
+\label{sec:integration-generation}
+The task \texttt{pairwise-generate} runs a single step in the container image of
+the generator (Section~\ref{sec:container-image}). The specification of
+parameters is stored in a ConfigMap under the key \texttt{parameters.yaml}, and
+the name of the ConfigMap is a parameter of the pipeline. The ConfigMap is
+mounted into the step as a volume, and the generator is invoked with the
+options \texttt{-m~1} and \texttt{-o~json}, its standard output being
+redirected into the file \texttt{configurations.json} in the workspace.
+
+Keeping the specification in a ConfigMap separates it from the definition of
+the pipeline. The specification can be updated, for instance when a new version
+of OpenShift is added to the supported matrix, without any change to the
+pipeline, and several specifications, for example a reduced one for a quick
+check, can coexist in the namespace. The margin of $1$ is used for the reasons
+given in Section~\ref{sec:excluded-pairs-weights}: the specification of
+Kuadrant contains no weights, and with this margin the generated matrix
+consists of the 32 configurations of the pairwise matrix, without
+configurations added only to balance the shares of the values. The \gls{JSON}
+format was chosen because the matrix is consumed by a Python program, and it is
+also printed into the log of the task, so the generated matrix can be inspected
+in the PipelineRun. If the specification is invalid, the generator terminates
+with exit status one (Section~\ref{sec:logging}), the step fails, and the
+pipeline ends before any cluster is provisioned.
+
+The image is referenced by the tag \texttt{latest}, which always points to the
+current state of the main branch of the generator
+(Section~\ref{sec:container-ci}). Since the generator is deterministic
+(Section~\ref{sec:pairwise-kuadrant}), the matrix of a run is fully determined
+by the specification and the version of the generator, so it does not have to
+be archived. Where a matrix must be reproducible over a longer period, the
+image can be referenced by its digest through the parameter
+\texttt{pairwise-image}.
+
+\subsection{Mapping of configurations to pipelines}
+\label{sec:integration-mapping}
+The task \texttt{run-matrix-configurations} runs a Python script in the tools
+image of the repository (Section~\ref{sec:pipeline-images}). It communicates
+with the cluster through the library \texttt{openshift-client}, which provides
+a Python interface to the OpenShift command-line client
+\texttt{oc}~\cite{openshift-client-python}. The client is already part of the
+tools image, and the library was added to it by the build script of the image.
+
+The script first translates every configuration into a pipeline and its
+parameters according to Table~\ref{tab:matrix-mapping}, which refines
+Table~\ref{tab:kinds-parameters} to concrete parameter values. The value of
+\texttt{OCP} selects the pipeline. The values of \texttt{arch} are realised only
+by \texttt{test-ocp-aws}, which installs the cluster with instance types of the
+corresponding architecture; the managed offerings are provisioned with the
+\texttt{amd64} architecture only, which the excluded pairs of
+Listing~\ref{lst:excluded-pairs} already reflect, and a configuration combining
+a managed offering with \texttt{arm64} is rejected. The \gls{DNS} provider is
+realised by the name of the Secret with its credentials, appended to the
+additional environment variables of the test suite. A kind may be omitted from
+the specification, in which case the default of the respective pipeline
+applies, so the reduced specification without \texttt{dnsProvider}
+(Section~\ref{sec:excluded-pairs-weights}) can be used as well.
+
+\begin{table}[htbp]
+  \centering
+  \begin{tabular}{ll>{\raggedright\arraybackslash}p{0.5\textwidth}}
+    \hline
+    Kind & Value & Pipeline and parameters \\
+    \hline
+    \texttt{OCP} & \texttt{rosa}, \texttt{osd-aws}, \texttt{osd-gcp}
+      & \texttt{test-osd}, \texttt{cluster-type} set to the value \\
+    & \texttt{aro} & \texttt{test-aro} \\
+    & version, e.g.\ \texttt{4.20} & \texttt{test-ocp-aws},
+      \texttt{installer-version: stable-4.20} \\
+    \texttt{arch} & \texttt{amd64} & \texttt{installer-arch: amd64}, instance
+      type \texttt{m6a.xlarge} (\texttt{test-ocp-aws} only) \\
+    & \texttt{arm64} & \texttt{installer-arch: arm64}, instance type
+      \texttt{m6g.xlarge} (\texttt{test-ocp-aws} only) \\
+    \texttt{istioProvider} & \texttt{ossm3} & \texttt{istio-provider: ossm3} \\
+    & \texttt{built-in} & \texttt{istio-provider: ocp} \\
+    \texttt{dnsProvider} & \texttt{dns-aws} & Secret \texttt{aws-credentials} \\
+    & \texttt{dns-gcp} & Secret \texttt{gcp-credentials} \\
+    & \texttt{dns-azure} & Secret \texttt{azure-credentials} \\
+    & \texttt{dns-coredns} & not supported yet, configuration skipped \\
+    \hline
+  \end{tabular}
+  \caption{Translation of the values of the Kuadrant specification into
+    pipelines and their parameters. The Secret of the \gls{DNS} provider is
+    passed in the environment variable
+    \texttt{KUADRANT\_\allowbreak CONTROL\_\allowbreak PLANE\_\_\allowbreak provider\_\allowbreak secret}.}
+  \label{tab:matrix-mapping}
+\end{table}
+
+CoreDNS is supported by the upstream project
+(Section~\ref{sec:kuadrant-matrix}), but the pipelines cannot yet prepare an
+environment for it. Instead of failing, the configurations containing
+\texttt{dns-coredns} are skipped and reported as such, so that the value can
+remain in the specification and the configurations are executed as soon as the
+pipelines support it. In the matrix of Kuadrant, eight of the 32
+configurations are affected, as each of the four \gls{DNS} providers occurs in
+eight configurations. Any other value or kind not listed in
+Table~\ref{tab:matrix-mapping} is an error. Since all configurations are
+translated before the first PipelineRun is created, an error in the
+specification terminates the task before any cluster is provisioned, rather
+than in the middle of the matrix.
+
+Every child PipelineRun additionally receives the parameters shared by all
+configurations, together with several values derived from the configuration
+and from the parent PipelineRun, whose name and \gls{UID} are available to the
+task through the context variables of Tekton~\cite{tekton-variables}:
+%
+\begin{itemize}
+  \item the \textbf{name of the cluster} is composed of the prefix
+        \texttt{kmx}, the first five characters of the \gls{UID} of the parent
+        PipelineRun and the index of the configuration, e.g.\
+        \texttt{kmx-3fa9c-11}. The name is short and unique even when several
+        matrix runs proceed at the same time;
+  \item the \textbf{name of the launch} in ReportPortal and its description
+        identify the configuration (Section~\ref{sec:integration-results});
+  \item \texttt{cleanup} is enabled by default, unlike in the individual
+        pipelines, so that every cluster is deleted after its tests;
+  \item the \textbf{timeout} of the PipelineRun is set to the value of the
+        parameter \texttt{pipeline-timeout}, three hours by default;
+  \item the \textbf{workspace} is created from a volume claim template, so every
+        PipelineRun obtains its own volume;
+  \item the PipelineRun runs under the same \textbf{service account} as the
+        task;
+  \item the PipelineRun is labelled with the name of the parent PipelineRun
+        under the key \texttt{qe.kuadrant.io/matrix-run}, and its name is
+        generated by Kubernetes from the name of the parent and the index of the
+        configuration.
+\end{itemize}
+%
+An abridged PipelineRun created for one configuration of the Kuadrant matrix is
+shown in Appendix~\ref{ch:matrix-pipelinerun}.
+
+\subsection{Scheduling of the runs}
+\label{sec:integration-scheduling}
+Every configuration provisions its own cluster, and clusters consume the quotas
+of the cloud accounts, are subject to the rate limits of the \gls{API}s of the
+cloud providers and incur costs for every hour of their existence. Starting all
+configurations at once is therefore not desirable. The number of PipelineRuns
+running at the same time is limited by the parameter \texttt{concurrency},
+four by default.
+
+The configurations are kept in a queue in the order of the matrix. As long as
+the queue is not empty and fewer than \texttt{concurrency} PipelineRuns are
+running, the next configuration is started without delay. Otherwise, the task
+waits for one minute and then determines the state of the running
+PipelineRuns. All of them are obtained by a single request that lists the
+PipelineRuns carrying the label of the matrix run, so the load on the
+Kubernetes \gls{API} does not grow with the size of the matrix. The state of a
+PipelineRun is given by its condition \texttt{Succeeded}, whose status is
+\texttt{Unknown} while the run is in progress and \texttt{True} or
+\texttt{False} once it has finished, together with a reason such as
+\texttt{Completed} or \texttt{PipelineRunTimeout}~\cite{tekton-pipelineruns}.
+Every finished PipelineRun frees a slot for the next configuration. A
+PipelineRun that disappears while it is being waited for, for instance because
+it was deleted manually, is considered failed, so that the loop cannot wait
+indefinitely, and a PipelineRun that cannot be created is likewise recorded as
+failed without stopping the remaining configurations.
+
+The outcome of a child PipelineRun has a specific meaning. The task
+\texttt{run-tests} does not fail when tests fail
+(Section~\ref{sec:pipeline-testsuite}), since failed tests are a result to be
+reported. A failed child PipelineRun therefore indicates that the configuration
+could not be tested at all, for instance because the provisioning of the
+cluster or the deployment of Kuadrant failed or the run timed out. The task
+\texttt{run-matrix-configurations} waits until all configurations have been
+processed, prints a summary table with the result of every configuration and
+the name of its PipelineRun, and fails if at least one configuration failed. A
+failure of one configuration thus does not prevent the testing of the others,
+and the status of the parent PipelineRun still signals that the matrix was not
+executed completely.
+
+The duration of the parent PipelineRun follows from the scheduling. With $n$
+configurations, concurrency $c$ and the timeout $t$ of a child PipelineRun, the
+parent runs for at most $\lceil n / c \rceil \cdot t$, neglecting the
+generation and the polling interval. For the 24 executable configurations of
+the Kuadrant matrix, the default concurrency of four and the timeout of three
+hours, this amounts to six rounds and at most 18 hours, in practice less, as
+most PipelineRuns finish well before their timeout. Since Tekton sets the
+timeout of a PipelineRun when the run is created, the timeout of the parent has
+to be specified by the user starting it, either at least this large or
+\texttt{"0"}, which disables it~\cite{tekton-pipelineruns}. Disabling the
+timeout of the parent is safe, because the duration of every child PipelineRun
+is bounded by its own timeout. The child PipelineRuns are deliberately not
+owned by the parent. If the parent is cancelled, the started children continue
+and delete their clusters themselves, whereas cancelling them could leave
+clusters behind, because \texttt{test-osd} and \texttt{test-aro} delete the
+cluster in a regular task rather than in a \texttt{finally} task.
+
+The service account running the pipeline must be permitted to create, get and
+list PipelineRuns in the namespace. These permissions are part of the
+documentation of the pipeline, together with a command that verifies them by
+\texttt{kubectl auth can-i}.
+
+\subsection{Gathering of the results}
+\label{sec:integration-results}
+Every child PipelineRun uploads its results to ReportPortal through the task
+\texttt{rptool-upload} (Section~\ref{sec:pipeline-testsuite}), so the results
+of all configurations end up in ReportPortal without any further step. The
+remaining gap identified in Section~\ref{sec:pipeline-matrix-relation} was that
+nothing related a launch to the configuration it belongs to. Ideally, the values
+of the configuration would be attached to the launch as attributes, but the
+client \texttt{rptool} does not support attributes at the time of writing. The
+configuration is therefore encoded in the name of the launch, which consists of
+the parameter \texttt{launch-name} followed by the values of the configuration
+separated by hyphens. With the prefix \texttt{kuadrant-v1.6.1-rc4}, the
+configuration of Appendix~\ref{ch:matrix-pipelinerun} yields the launch
+\texttt{kuadrant-v1.6.1-rc4-4.20-arm64-ossm3-dns-aws}, to which
+\texttt{rptool-upload} appends the make target. This follows the naming already
+used by the team for release testing, where the launch name begins with the
+version of the release. The description of the launch states the name of the
+matrix run, the index of the configuration within the matrix and the values
+together with their kinds, e.g.\ \enquote{Pairwise matrix test-matrix-pvw388,
+configuration 11/32: OCP=4.20, arch=arm64, istioProvider=ossm3,
+dnsProvider=dns-aws}, which removes the ambiguity caused by values that
+themselves contain hyphens. All launches of a matrix run share the prefix and
+can thus be found together, and each of them is related to its configuration.
+
+ReportPortal is the permanent record of the results. The logs of the
+PipelineRuns are needed only for the investigation of failures and are not
+preserved beyond the regular pruning of old PipelineRuns in the namespace. The
+summary table of the parent PipelineRun serves the person supervising the run,
+who sees at a glance which configurations were tested, skipped or failed.
+
+With the pipeline \texttt{test-matrix}, the only manual actions left are the
+creation of the ConfigMap with the specification and the start of a single
+PipelineRun, which can in turn be scheduled by a CronJob in the same way as the
+nightly pipeline (Section~\ref{sec:pipeline-nightly}). The limitations of the
+integration, namely the global concurrency limit, the unsupported CoreDNS
+provider and the encoding of the configuration in the launch name, are
+discussed in Chapter~\ref{ch:future-work}.
 
 \chapter{Future work}
 \label{ch:future-work}
-GUI
-
 Redefinition of the required shares in kinds containing a zero-weight value and
 correction of its handling in the ratio check
 (Section~\ref{sec:logging-zero-weight}).
@@ -3196,12 +3606,34 @@ matrix without improving its coverage; at present, the same effect is achieved
 for Kuadrant only indirectly by a margin of $1$
 (Section~\ref{sec:excluded-pairs-weights}).
 
+A scheduling of the matrix runs that takes the cloud providers into account
+(Section~\ref{sec:integration-scheduling}). The parameter \texttt{concurrency}
+limits the number of clusters provisioned at the same time globally, although
+the clusters are created on different clouds: \texttt{test-ocp-aws} and
+\texttt{rosa} on \gls{AWS}, \texttt{osd-gcp} on Google Cloud and \texttt{aro} on
+Azure. The quotas and the rate limits of the \gls{API}s of these providers are
+independent of each other, so a separate limit for every provider, together
+with an order of the queue that interleaves the providers, would allow more
+clusters to be provisioned simultaneously without exceeding any of the limits,
+and would shorten the total duration of a matrix run. Such a scheduler would
+also have to consider shared services, as the OpenShift Dedicated and Red Hat
+OpenShift Service on \gls{AWS} clusters are all created through OpenShift
+Cluster Manager regardless of the cloud.
+
+Support for the CoreDNS provider in the pipelines, after which the
+configurations containing \texttt{dns-coredns}, skipped at present, are tested
+as well (Section~\ref{sec:integration-mapping}).
+
+Support for launch attributes in the client \texttt{rptool}, so that the values
+of a configuration are attached to its launch in ReportPortal as attributes
+instead of being encoded in the launch name. The launches of a matrix run could
+then be filtered and aggregated by individual kinds and values, for instance to
+compare the results of all configurations with a particular \gls{DNS} provider
+(Section~\ref{sec:integration-results}).
+
 \chapter*{Conclusion}
 \addcontentsline{toc}{chapter}{Conclusion}
 Lorem ipsum
-
-kniga:
-ISTQB® Certified Tester Foundation Level: A Self-Study Guide Syllabus v4.0
 
 
 \appendix
@@ -3257,6 +3689,39 @@ for 299 of the 300 specifications.
     the number of required pairs. Both axes are logarithmic.}
   \label{fig:runtime}
 \end{figure}
+
+\chapter{PipelineRun of a matrix configuration}
+\label{ch:matrix-pipelinerun}
+Listing~\ref{lst:matrix-pipelinerun} shows an abridged PipelineRun created by
+the task \texttt{run-matrix-configurations}
+(Section~\ref{sec:integration-mapping}) for the eleventh configuration of the
+Kuadrant matrix. The parameters shared by all configurations, the service
+account and the workspace are omitted. The \gls{UID} in the name of the cluster
+is shortened for illustration.
+%
+\begin{lstlisting}[caption={PipelineRun created for the configuration \texttt{4.20}, \texttt{arm64}, \texttt{ossm3}, \texttt{dns-aws} (abridged).},label={lst:matrix-pipelinerun}]
+apiVersion: tekton.dev/v1
+kind: PipelineRun
+metadata:
+  generateName: test-matrix-pvw388-11-
+  labels:
+    qe.kuadrant.io/matrix-run: test-matrix-pvw388
+spec:
+  pipelineRef: {name: test-ocp-aws}
+  timeouts: {pipeline: 3h}
+  params:
+    - {name: installer-version, value: stable-4.20}
+    - {name: installer-arch, value: arm64}
+    - {name: master-size, value: m6g.xlarge}
+    - {name: worker-size, value: m6g.xlarge}
+    - {name: istio-provider, value: ossm3}
+    - name: additional-env
+      value: KUADRANT_CONTROL_PLANE__provider_secret=aws-credentials
+    - {name: cluster-name, value: kmx-3fa9c-11}
+    - {name: launch-name, value: kuadrant-v1.6.1-rc4-4.20-arm64-ossm3-dns-aws}
+    - {name: make-target, value: test}
+    - {name: cleanup, value: "true"}
+\end{lstlisting}
 
 \chapter{Electronic appendix}
 \label{ch:e_appendix}
