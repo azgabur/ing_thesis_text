@@ -672,8 +672,9 @@ observed reduction is $45.8\%$.
     matrix for 300 random specifications, both axes logarithmic. The dashed
     line marks the size of the full matrix, so the vertical distance of a point
     below it gives the reduction factor. The points of the original
-    implementation (Section~\ref{sec:existing-solution}) and of the corrected
-    one (Section~\ref{sec:third-step}) almost coincide.}
+    implementation (Section~\ref{sec:existing-solution}) and of the current
+    one, which includes the correction of Section~\ref{sec:third-step}, almost
+    coincide.}
   \label{fig:reduction}
 \end{figure}
 
@@ -1208,9 +1209,12 @@ generation, which yields the final matrix. It records the numbers of
 configurations and the durations together with the size of the full matrix and
 the lower bound of Section~\ref{sec:pairwise-theory}, and it processes the same
 specifications with the generator loaded from another commit, by default the
-original implementation. At the time of the measurement, the generator
-differed from the original implementation, apart from the third step, only in
-its input, output and logging, so the comparison isolates the correction.
+original implementation. The measured version, referred to as the
+\emph{current implementation}, is the final state of the generator. Apart from
+the third step, it differs from the original implementation only in its input,
+output and logging and in the support for excluded pairs, which does not affect
+specifications without them (Section~\ref{sec:excluded-pairs-algorithm}), so
+the comparison isolates the correction.
 
 The results are summarised in Table~\ref{tab:third-step}. The mean size of the
 pairwise matrix and its mean ratio to the lower bound are equal for both
@@ -1227,17 +1231,17 @@ significant effect on the size of the matrices.
   \centering
   \begin{tabular}{lcc}
     \hline
-    Metric & Original & Corrected \\
+    Metric & Original & Current \\
     \hline
     Mean size of the pairwise matrix              & $30.58$ & $30.58$ \\
     Mean ratio of the size to the lower bound     & $1.115$ & $1.115$ \\
     Specifications reaching the lower bound       & $107$   & $107$   \\
     Mean size of the final matrix                 & $32.57$ & $32.65$ \\
-    Total duration of the complete generation     & $14.7$\,s & $4.8$\,s \\
+    Total duration of the complete generation     & $16.6$\,s & $5.5$\,s \\
     \hline
   \end{tabular}
   \caption{Comparison of the original implementation (commit \texttt{3088ef9})
-    and the corrected one on 300 random specifications.}
+    and the current one on 300 random specifications.}
   \label{tab:third-step}
 \end{table}
 
@@ -1974,10 +1978,16 @@ consists of a prefix, the first five characters of the \gls{UID} of the parent
 and the index of the configuration, e.g.\ \texttt{kmx-3fa9c-11}, which is
 unique even when several matrix runs proceed at the same time. Unlike in the
 individual pipelines, the parameter \texttt{cleanup} is enabled by default, so
-that every cluster is deleted after its tests. The timeout of the child
-PipelineRun is given by the parameter \texttt{pipeline-timeout}, three hours by
-default, and the PipelineRun is labelled with the name of the parent. An example of a child PipelineRun is shown
-in Appendix~\ref{ch:matrix-pipelinerun}.
+that every cluster is deleted after its tests. The child PipelineRun receives
+three timeouts, given by the parameters \texttt{pipeline-timeout},
+\texttt{tasks-timeout} and \texttt{finally-timeout}, which by default limit the
+whole PipelineRun to four and a half hours, its regular tasks to four hours and
+its \texttt{finally} tasks to 30 minutes~\cite{tekton-pipelineruns}. The
+separate timeout of the \texttt{finally} tasks ensures that the deletion of the
+cluster is not interrupted when the regular tasks exceed their timeout. The
+PipelineRun is further labelled with the name of the parent under the key
+\texttt{qe.kuadrant.io/matrix-run}. An example of a child PipelineRun is
+shown in Appendix~\ref{ch:matrix-pipelinerun}.
 
 \subsection{Scheduling of the runs}
 \label{sec:integration-scheduling}
@@ -2010,7 +2020,7 @@ With $n$ configurations, concurrency $c$ and the timeout $t$ of a child
 PipelineRun, the parent runs for at most $\lceil n / c \rceil \cdot t$,
 neglecting the generation and the polling interval. For the
 24 executable configurations of Kuadrant with the default values, this amounts
-to six rounds and at most 18 hours, in practice less, as most PipelineRuns
+to six rounds and at most 27 hours, in practice less, as most PipelineRuns
 finish well before their timeout. The timeout of the parent therefore has to be
 set at least this large or disabled, which is safe, since every child is bounded
 by its own timeout~\cite{tekton-pipelineruns}. The children are deliberately
@@ -2118,7 +2128,7 @@ platform, deploys Kuadrant and runs the test suite for every configuration,
 limits the number of clusters existing at the same time, and relates every
 launch in ReportPortal to its configuration. With the default settings, the 24
 currently executable configurations of the Kuadrant matrix are tested within at
-most 18 hours, whereas at the rate of three to four configurations a day
+most 27 hours, whereas at the rate of three to four configurations a day
 reported for 3scale, their manual execution would take six to eight working
 days.
 
@@ -2137,7 +2147,7 @@ This appendix contains the figures produced by the measurement tool described
 in Section~\ref{sec:third-step-measurement} that are not included in the main
 text. All of them are based on the same 300 random specifications with three to
 eight kinds of two to six values, processed by the original implementation
-(commit \texttt{3088ef9}) and by the corrected one.
+(commit \texttt{3088ef9}) and by the current one.
 
 Figure~\ref{fig:difference} compares the two implementations specification by
 specification. In the pairwise phase, 293 of the 300 specifications yield
@@ -2148,7 +2158,7 @@ two are smaller and four larger.
 \begin{figure}[htbp]
   \centering
   \includegraphics[width=\textwidth]{figures/difference.pdf}
-  \caption{Difference in the number of configurations between the corrected
+  \caption{Difference in the number of configurations between the current
     implementation and the original one for each of the 300 random
     specifications, for the pairwise phase of the generation (left) and for the
     complete generation including prioritisation (right). The vertical axis,
@@ -2190,7 +2200,7 @@ The distributions of the two implementations are nearly identical.
 
 Figure~\ref{fig:runtime} shows the duration of the complete generation
 depending on the number of required pairs. The duration grows with the number
-of pairs for both implementations, and the corrected implementation is faster
+of pairs for both implementations, and the current implementation is faster
 for all 300 specifications.
 
 \begin{figure}[htbp]
@@ -2219,7 +2229,7 @@ metadata:
     qe.kuadrant.io/matrix-run: test-matrix-pvw388
 spec:
   pipelineRef: {name: test-ocp-aws}
-  timeouts: {pipeline: 3h}
+  timeouts: {pipeline: 4h30m, tasks: 4h, finally: 30m}
   params:
     - {name: installer-version, value: stable-4.20}
     - {name: installer-arch, value: arm64}
