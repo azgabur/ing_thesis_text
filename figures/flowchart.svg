@@ -1,13 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="20 0 1970 2710" width="985" height="1355" font-family="Liberation Sans, Arial, Helvetica, sans-serif">
 <defs><marker id="orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#e07b5f"/></marker><marker id="blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2a78d6"/></marker></defs>
 <rect x="20" y="0" width="1970" height="2710" fill="white"/>
-<polyline points="146,178 146,247" fill="none" stroke="#2a78d6" stroke-width="2" marker-end="url(#blue)"/>
-<polyline points="146,353 146,417" fill="none" stroke="#2a78d6" stroke-width="2" marker-end="url(#blue)"/>
-<polyline points="146,523 146,594" fill="none" stroke="#2a78d6" stroke-width="2" marker-end="url(#blue)"/>
-<polyline points="252,700 428,700" fill="none" stroke="#2a78d6" stroke-width="2"/>
-<text x="285" y="686.6" font-size="19" fill="#1d5fb0" text-anchor="middle">Yes</text>
-<polyline points="146,806 146,890" fill="none" stroke="#2a78d6" stroke-width="2" marker-end="url(#blue)"/>
-<text x="175" y="846.6" font-size="19" fill="#1d5fb0" text-anchor="middle">No</text>
+<polyline points="146,165 146,234" fill="none" stroke="#e07b5f" stroke-width="2" marker-end="url(#orange)"/>
+<polyline points="146,340 146,409" fill="none" stroke="#2a78d6" stroke-width="2" marker-end="url(#blue)"/>
+<polyline points="146,515 146,579" fill="none" stroke="#2a78d6" stroke-width="2" marker-end="url(#blue)"/>
+<polyline points="146,685 146,756" fill="none" stroke="#2a78d6" stroke-width="2" marker-end="url(#blue)"/>
+<polyline points="252,862 428,862" fill="none" stroke="#2a78d6" stroke-width="2"/>
+<text x="285" y="848.6" font-size="19" fill="#1d5fb0" text-anchor="middle">Yes</text>
+<polyline points="146,968 146,1052" fill="none" stroke="#2a78d6" stroke-width="2" marker-end="url(#blue)"/>
+<text x="175" y="1008.6" font-size="19" fill="#1d5fb0" text-anchor="middle">No</text>
 <polyline points="428,1611 428,125 534,125" fill="none" stroke="#e07b5f" stroke-width="2" marker-end="url(#orange)"/>
 <polyline points="746,125 1151,125" fill="none" stroke="#e07b5f" stroke-width="2" marker-end="url(#orange)"/>
 <text x="781" y="106.7" font-size="19" fill="#3b3b4f" text-anchor="middle">No</text>
@@ -63,25 +64,27 @@
 <polyline points="700,1475 700,1506" fill="none" stroke="#2a78d6" stroke-width="2" marker-end="url(#blue)"/>
 <text x="726" y="1490.7" font-size="19" fill="#1d5fb0" text-anchor="middle">No</text>
 <polyline points="700,1614 700,1664" fill="none" stroke="#2a78d6" stroke-width="2"/>
-<rect x="40.0" y="72.0" width="212" height="106" fill="#f2cc8f" stroke="#e07b5f" stroke-width="2"/>
-<text x="146" y="119.5" font-size="20" fill="#3b3b4f" text-anchor="middle">Generate all pairs</text>
-<text x="146" y="144.5" font-size="20" fill="#3b3b4f" text-anchor="middle">of values</text>
-<rect x="40.0" y="247.0" width="212" height="106" fill="#a9cdf0" stroke="#2a78d6" stroke-width="2"/>
-<text x="146" y="294.5" font-size="20" fill="#3b3b4f" text-anchor="middle">Remove excluded</text>
-<text x="146" y="319.5" font-size="20" fill="#3b3b4f" text-anchor="middle">pairs</text>
-<rect x="40.0" y="417.0" width="212" height="106" fill="#a9cdf0" stroke="#2a78d6" stroke-width="2"/>
-<text x="146" y="442.6" font-size="18" fill="#3b3b4f" text-anchor="middle">Remove pairs that</text>
-<text x="146" y="465.1" font-size="18" fill="#3b3b4f" text-anchor="middle">cannot be covered</text>
-<text x="146" y="487.6" font-size="18" fill="#3b3b4f" text-anchor="middle">without an</text>
-<text x="146" y="510.1" font-size="18" fill="#3b3b4f" text-anchor="middle">excluded pair</text>
-<polygon points="146,594 252,700 146,806 40,700" fill="#a9cdf0" stroke="#2a78d6" stroke-width="2"/>
-<text x="146" y="685.6" font-size="16" fill="#3b3b4f" text-anchor="middle">Can every</text>
-<text x="146" y="705.6" font-size="16" fill="#3b3b4f" text-anchor="middle">value appear in</text>
-<text x="146" y="725.6" font-size="16" fill="#3b3b4f" text-anchor="middle">a configuration?</text>
-<ellipse cx="146" cy="960" rx="106.0" ry="70" fill="#a9cdf0" stroke="#2a78d6" stroke-width="2"/>
-<text x="146" y="943.8" font-size="18" fill="#3b3b4f" text-anchor="middle">Report values that</text>
-<text x="146" y="966.3" font-size="18" fill="#3b3b4f" text-anchor="middle">cannot appear</text>
-<text x="146" y="988.8" font-size="18" fill="#3b3b4f" text-anchor="middle">as an error</text>
+<ellipse cx="146" cy="125" rx="106" ry="40" fill="#f2cc8f" stroke="#e07b5f" stroke-width="2"/>
+<text x="146" y="132" font-size="20" fill="#3b3b4f" text-anchor="middle">Start</text>
+<rect x="40.0" y="234" width="212" height="106" fill="#f2cc8f" stroke="#e07b5f" stroke-width="2"/>
+<text x="146" y="281.5" font-size="20" fill="#3b3b4f" text-anchor="middle">Generate all pairs</text>
+<text x="146" y="306.5" font-size="20" fill="#3b3b4f" text-anchor="middle">of values</text>
+<rect x="40.0" y="409" width="212" height="106" fill="#a9cdf0" stroke="#2a78d6" stroke-width="2"/>
+<text x="146" y="456.5" font-size="20" fill="#3b3b4f" text-anchor="middle">Remove excluded</text>
+<text x="146" y="481.5" font-size="20" fill="#3b3b4f" text-anchor="middle">pairs</text>
+<rect x="40.0" y="579" width="212" height="106" fill="#a9cdf0" stroke="#2a78d6" stroke-width="2"/>
+<text x="146" y="604.6" font-size="18" fill="#3b3b4f" text-anchor="middle">Remove pairs that</text>
+<text x="146" y="627.1" font-size="18" fill="#3b3b4f" text-anchor="middle">cannot be covered</text>
+<text x="146" y="649.6" font-size="18" fill="#3b3b4f" text-anchor="middle">without an</text>
+<text x="146" y="672.1" font-size="18" fill="#3b3b4f" text-anchor="middle">excluded pair</text>
+<polygon points="146,756 252,862 146,968 40,862" fill="#a9cdf0" stroke="#2a78d6" stroke-width="2"/>
+<text x="146" y="847.6" font-size="16" fill="#3b3b4f" text-anchor="middle">Can every</text>
+<text x="146" y="867.6" font-size="16" fill="#3b3b4f" text-anchor="middle">value appear in</text>
+<text x="146" y="887.6" font-size="16" fill="#3b3b4f" text-anchor="middle">a configuration?</text>
+<ellipse cx="146" cy="1122" rx="106.0" ry="70" fill="#a9cdf0" stroke="#2a78d6" stroke-width="2"/>
+<text x="146" y="1105.8" font-size="18" fill="#3b3b4f" text-anchor="middle">Report values that</text>
+<text x="146" y="1128.3" font-size="18" fill="#3b3b4f" text-anchor="middle">cannot appear</text>
+<text x="146" y="1150.8" font-size="18" fill="#3b3b4f" text-anchor="middle">as an error</text>
 <polygon points="640,19 746,125 640,231 534,125" fill="#f2cc8f" stroke="#e07b5f" stroke-width="2"/>
 <text x="640" y="110.6" font-size="16" fill="#3b3b4f" text-anchor="middle">Is the list of</text>
 <text x="640" y="130.6" font-size="16" fill="#3b3b4f" text-anchor="middle">uncovered pairs</text>

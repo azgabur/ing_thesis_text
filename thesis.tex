@@ -120,7 +120,7 @@
 \addcontentsline{toc}{chapter}{Introduction}
 Cloud-native software rarely operates on its own. Kuadrant, an open-source
 project that connects and secures services running on Kubernetes, depends on
-the platform on which it is deployed, on the gateway that routes the traffic
+the platform on which it is deployed, on the gateway that routes the traffic,
 and on external services such as \gls{DNS} providers, each of which exists in
 several variants. A defect may manifest only in a particular combination of
 these variants, so the project has to be tested in many environments before
@@ -129,7 +129,7 @@ whose columns correspond to the configurable components and whose rows
 correspond to individual configurations. Testing every combination is
 infeasible: the number of configurations grows multiplicatively with every
 component, and each configuration requires clusters to be provisioned, the
-product to be deployed and the test suite to be run, which takes hours.
+product to be deployed, and the test suite to be run, which takes hours.
 
 Combinatorial testing addresses the size of the matrix. Pairwise testing
 selects configurations in which every pair of values of two different
@@ -150,20 +150,20 @@ the generator and modernises its codebase, adapts the specification of
 parameters to the requirements and the size of the Kuadrant matrix, and
 integrates the generator with the Tekton pipelines of the Kuadrant quality
 engineering team, so that a single pipeline generates the matrix, schedules the
-execution of its configurations and gathers the test results.
+execution of its configurations, and gathers the test results.
 
 Chapter~\ref{ch:first} introduces the Kuadrant project and the automation of
 matrix testing, derives the specification of parameters of Kuadrant from the
-supported matrix of its downstream product and compares it with the matrix of
-3scale. Chapter~\ref{ch:pairwise} defines pairwise testing and the terminology
-used throughout the thesis and applies it to the matrix of Kuadrant.
+supported matrix of its downstream product, and compares it with the matrix of
+3scale. It then defines pairwise testing and the terminology used throughout
+the thesis and applies it to the matrix of Kuadrant.
 Chapter~\ref{ch:generator} analyses the existing generator and describes its
 improvements: a test suite based on the formal coverage criterion, structured
 input and output formats, logging, packaging and a container image, the
 correction of a defective step of the generation algorithm, and excluded pairs,
 which express constraints between the components. Chapter~\ref{ch:test-automation}
-introduces continuous integration and delivery pipelines, Tekton and
-ReportPortal, analyses the existing pipelines of the Kuadrant project and
+introduces continuous integration and delivery pipelines, Tekton, and
+ReportPortal, analyses the existing pipelines of the Kuadrant project, and
 describes the new pipeline that integrates them with the generator.
 Chapter~\ref{ch:evaluation} evaluates the system on a matrix run that tested
 release~1.6.1 of Kuadrant. Chapter~\ref{ch:future-work} outlines future work,
@@ -171,15 +171,19 @@ and the Conclusion summarises the results.
 
 \chapter{Background and goal}
 \label{ch:first}
-This chapter introduces the context of the thesis. Section~\ref{sec:kuadrant}
-describes the Kuadrant project and the components it depends on, which
-determine the environments in which it has to be tested.
-Section~\ref{sec:matrix-testing} explains why the full testing matrix of a
-system cannot be tested and why the execution of the selected configurations
-should be automated. It then presents the supported matrix of Kuadrant and
-compares it with the matrix of the 3scale product, for which the generator
-improved in this work was originally developed~\cite{Urban2024thesis}.
-Section~\ref{sec:goal} states the goal of the thesis.
+This chapter introduces the context and the theoretical background of the
+thesis. Section~\ref{sec:kuadrant} describes the Kuadrant project and the
+components it depends on, which determine the environments in which it has to
+be tested. Section~\ref{sec:matrix-testing} explains why the full testing
+matrix of a system cannot be tested and why the execution of the selected
+configurations should be automated. It then presents the supported matrix of
+Kuadrant and compares it with the matrix of the 3scale product, for which the
+generator improved in this work was originally
+developed~\cite{Urban2024thesis}. Section~\ref{sec:pairwise-theory} introduces
+combinatorial testing and the pairwise criterion implemented by the generator
+and defines the terminology used in the rest of the thesis, and
+Section~\ref{sec:pairwise-kuadrant} applies the criterion to the matrix of
+Kuadrant. Section~\ref{sec:goal} states the goal of the thesis.
 
 \section{Kuadrant project}
 \label{sec:kuadrant}
@@ -187,13 +191,13 @@ Kuadrant is an open-source project that extends the Kubernetes Gateway API, as
 implemented by the Istio or Envoy Gateway provider, to enhance application
 connectivity. It enables platform engineers and application
 developers to connect and secure their services across multiple clusters by
-attaching policies for \gls{TLS}, \gls{DNS}, authentication, authorisation and
+attaching policies for \gls{TLS}, \gls{DNS}, authentication, authorisation, and
 rate limiting to Gateway API resources~\cite{kuadrant-docs}. The project was
 accepted into the \gls{CNCF} at the sandbox maturity level in June
 2024~\cite{cncf-kuadrant}.
 
 Gateway API is an official Kubernetes project focused on the routing of traffic
-at layers~4 and~7, whose layered resources allow different organisational roles
+at OSI layers~4 and~7, whose layered resources allow different organisational roles
 to configure service networking at different levels. A \texttt{Gateway}
 resource defines a point of access at which traffic can be routed, and routing
 resources such as \texttt{HTTPRoute} are attached to it and carry most of the
@@ -202,15 +206,15 @@ Gateway, the traffic itself is handled by the Envoy
 proxy~\cite{kuadrant-architecture}.
 
 Kuadrant extends Gateway API by \emph{policy attachment}: its policies are
-Kubernetes custom resources that target Gateway API resources, such as Gateways
-and HTTPRoutes. The architecture of Kuadrant is divided into a control plane,
+Kubernetes custom resources that target Gateway API resources, such as \texttt{Gateways}
+and \texttt{HTTPRoutes}. The architecture of Kuadrant is divided into a control plane,
 which reconciles the policies, and a data plane, which enforces them in the
 path of the requests~\cite{kuadrant-architecture}:
 %
 \begin{itemize}
   \item \textbf{Control plane.} The Kuadrant Operator installs the other
         components and exposes the policies, such as \texttt{AuthPolicy},
-        \texttt{RateLimitPolicy}, \texttt{DNSPolicy} and \texttt{TLSPolicy}.
+        \texttt{RateLimitPolicy}, \texttt{DNSPolicy}, and \texttt{TLSPolicy}.
         The Authorino and Limitador operators deploy and configure the
         corresponding components of the data plane, cert-manager manages the
         \gls{TLS} certificates requested in response to a \texttt{TLSPolicy},
@@ -228,7 +232,7 @@ it does not develop. Gateway API is required, and the authentication and rate
 limiting policies depend on the gateway provider, Istio or Envoy Gateway,
 through whose control plane Kuadrant configures Envoy~\cite{kuadrant-architecture}.
 \texttt{DNSPolicy} requires a \gls{DNS} provider, for which the DNS Operator
-supports Amazon Route~53, Google Cloud \gls{DNS}, Azure \gls{DNS} and the
+supports Amazon Route~53, Google Cloud \gls{DNS}, Azure \gls{DNS}, and the
 on-premises \gls{DNS} server CoreDNS~\cite{kuadrant-dns-providers}. In a
 multi-cluster
 deployment, each cluster runs its own instance of Kuadrant, and the instances
@@ -259,7 +263,7 @@ the supported matrix in Section~\ref{sec:kuadrant-matrix}.
 \label{sec:matrix-testing}
 Configuration testing verifies the behaviour and functionality of software in
 different configurations, which may comprise combinations of hardware,
-software, operating systems, network environments and other system
+software, operating systems, network environments, and other system
 parameters~\cite[p.~10]{Urban2024thesis}. In the terms of the \gls{ISTQB}
 Foundation Level syllabus, it concerns compatibility and portability, two of
 the non-functional quality characteristics classified by ISO/IEC~25010, and,
@@ -282,13 +286,13 @@ possible combination of values.
 The full matrix, however, cannot be tested. The second of the seven testing
 principles of the \gls{ISTQB} syllabus states that exhaustive testing is
 impossible except in trivial cases, and that test techniques, test case
-prioritisation and risk-based testing should be used to focus the test effort
+prioritisation, and risk-based testing should be used to focus the test effort
 instead~\cite[p.~17]{istqb-ctfl-v4}. In configuration testing, the reason is
 particularly tangible. The size of the full matrix is the product of the
 numbers of values of all configurable units, so that every further unit
 multiplies it~\cite[p.~2]{Urban2024thesis}, and every single configuration is
 expensive to test, because a cluster has to be provisioned, the product and its
-dependencies installed, the test suite executed and its results analysed. For
+dependencies installed, the test suite executed, and its results analysed. For
 the 3scale product, the subject of Urban's thesis, the deployment of a cluster
 with one configuration took about one hour and the subsequent tests four to
 five hours, so that even with parallel work only three to four configurations
@@ -299,7 +303,7 @@ Kuadrant were selected mainly by varying the version of OpenShift, the kind
 with the most values, while the other kinds were usually fixed to a single
 value, which risked insufficient testing of the product. A
 systematic selection by means of combinatorial testing is the subject of
-Chapter~\ref{ch:pairwise}.
+Sections~\ref{sec:pairwise-theory} and~\ref{sec:pairwise-kuadrant}.
 
 A systematically selected matrix still has to be executed, configuration by
 configuration and release by release. The \gls{ISTQB} syllabus lists among the
@@ -334,7 +338,7 @@ without manual intervention between the steps.
 As an upstream community project, Kuadrant does not publish a supported matrix.
 Its downstream product, Red Hat Connectivity Link, does: the article
 \enquote{Supported Configurations for Red Hat Connectivity Link} lists, for each
-release of the product, the platforms, operators and external services with
+release of the product, the platforms, operators, and external services with
 which the product is supported~\cite{rhcl-supported-configs}.
 Table~\ref{tab:rhcl-matrix} summarises it for release~1.4. The article
 requires OpenShift Service Mesh as the Gateway API provider, but a footnote
@@ -402,7 +406,7 @@ The kind \texttt{OCP} merges the platform and its version into a single kind.
 Its values are selected versions of the self-managed OpenShift Container
 Platform and the managed offerings Red Hat OpenShift Service on AWS
 (\texttt{rosa}), OpenShift Dedicated on Amazon Web Services (\texttt{osd-aws}),
-OpenShift Dedicated on Google Cloud Platform (\texttt{osd-gcp}) and Azure Red
+OpenShift Dedicated on Google Cloud Platform (\texttt{osd-gcp}), and Azure Red
 Hat OpenShift (\texttt{aro}), each of which stands for the latest version of
 OpenShift deployed with the respective offering. The kind \texttt{arch} uses the
 names \texttt{amd64} and \texttt{arm64} of the container ecosystem for the
@@ -416,7 +420,7 @@ OpenShift, the values denote components rather than their versions, because at
 release time the other components are tested with their latest versions only.
 
 The data stores for rate limiting listed in Table~\ref{tab:rhcl-matrix} are
-deliberately not represented by a kind. Redis, Valkey and Dragonfly are
+deliberately not represented by a kind. Redis, Valkey, and Dragonfly are
 deployed side by side on every cluster, and the tests of the rate limiting
 storage are parametrised over all three of them, so every configuration already
 exercises each data store (Section~\ref{sec:pipeline-matrix-relation}). Amazon
@@ -428,7 +432,7 @@ Not every combination of these values describes a configuration that can be
 deployed. According to Table~\ref{tab:rhcl-matrix}, the aarch64 architecture is
 supported only on the self-managed OpenShift Container Platform, so the value
 \texttt{arm64} cannot be combined with any of the managed offerings
-\texttt{rosa}, \texttt{osd-aws}, \texttt{osd-gcp} and \texttt{aro}. Removing
+\texttt{rosa}, \texttt{osd-aws}, \texttt{osd-gcp}, and \texttt{aro}. Removing
 such infeasible configurations from a generated matrix afterwards is no remedy,
 since the combinations of values covered only by the removed configurations
 would remain untested~\cite[pp.~1--2]{prow2015}. Such dependencies have to be
@@ -437,7 +441,7 @@ introduced in Section~\ref{sec:excluded-pairs}.
 
 \subsection{Comparison with the 3scale matrix}
 \label{sec:matrix-comparison}
-Urban applied the generator to release~2.13 of 3scale, an \gls{API} management
+Urban applied the generator to the release~2.13 of 3scale, an \gls{API} management
 platform deployed on OpenShift~\cite[pp.~5, 7]{Urban2024thesis}. His
 specification, summarised in Table~\ref{tab:3scale-spec}, consists of seven
 kinds with 23 values in total~\cite[p.~31]{Urban2024thesis}. The kind named
@@ -531,37 +535,6 @@ generator can be applied to Kuadrant without changes to its model. The
 specification of Kuadrant, however, motivates support for constraints between
 kinds and does not rely on weights, while the cost of its individual
 configurations makes the automation of their execution particularly desirable.
-
-\section{Goal of the thesis}
-\label{sec:goal}
-The goal of this thesis is to design and implement a system for the automated
-generation and execution of a testing matrix for the Kuadrant project. The goal
-comprises the following tasks:
-%
-\begin{enumerate}
-  \item to analyse the suitability of pairwise testing and of the existing
-        generator for the matrix of Kuadrant (Chapter~\ref{ch:pairwise} and
-        Section~\ref{sec:existing-solution});
-  \item to implement the missing functionality of the generator and to
-        modernise its codebase (Chapter~\ref{ch:generator});
-  \item to adapt the specification of parameters to the requirements and the
-        size of the matrix of Kuadrant (Sections~\ref{sec:kuadrant-matrix}
-        and~\ref{sec:excluded-pairs});
-  \item to integrate the generator with the existing test automation tools, so
-        that the generated configurations are executed automatically
-        (Chapter~\ref{ch:test-automation});
-  \item to develop an automation pipeline that generates the matrix, schedules
-        the execution of its configurations and gathers the test results
-        (Chapter~\ref{ch:test-automation}).
-\end{enumerate}
-
-\chapter{Pairwise testing}
-\label{ch:pairwise}
-Chapter~\ref{ch:first} established that the full matrix of Kuadrant cannot be
-tested and that the configurations to be tested have to be selected
-systematically. This chapter introduces combinatorial testing and the pairwise
-criterion implemented by the generator, defines the terminology used in the
-rest of the thesis, and applies the criterion to the matrix of Kuadrant.
 
 \section{Pairwise combination theory}
 \label{sec:pairwise-theory}
@@ -669,7 +642,8 @@ observed reduction is $45.8\%$.
 \begin{figure}[htbp]
   \centering
   \includegraphics[width=0.85\textwidth]{figures/reduction.pdf}
-  \caption{Size of the pairwise matrix compared with the size of the full
+  \caption[Size of the pairwise matrix compared with the size of the full
+    matrix]{Size of the pairwise matrix compared with the size of the full
     matrix for 300 random specifications, both axes logarithmic. The dashed
     line marks the size of the full matrix, so the vertical distance of a point
     below it gives the reduction factor. The points of the original
@@ -752,6 +726,29 @@ Sections~\ref{sec:kuadrant-matrix} and~\ref{sec:matrix-comparison}, namely the
 dependencies between kinds and the absence of weights, are addressed in
 Chapter~\ref{ch:generator}.
 
+\section{Goal of the thesis}
+\label{sec:goal}
+The goal of this thesis is to design and implement a system for the automated
+generation and execution of a testing matrix for the Kuadrant project. The goal
+comprises the following tasks:
+%
+\begin{enumerate}
+  \item to analyse the suitability of pairwise testing and of the existing
+        generator for the matrix of Kuadrant (Sections~\ref{sec:pairwise-kuadrant}
+        and~\ref{sec:existing-solution});
+  \item to implement the missing functionality of the generator and to
+        modernise its codebase (Chapter~\ref{ch:generator});
+  \item to adapt the specification of parameters to the requirements and the
+        size of the matrix of Kuadrant (Sections~\ref{sec:kuadrant-matrix}
+        and~\ref{sec:excluded-pairs});
+  \item to integrate the generator with the existing test automation tools, so
+        that the generated configurations are executed automatically
+        (Chapter~\ref{ch:test-automation});
+  \item to develop an automation pipeline that generates the matrix, schedules
+        the execution of its configurations, and gathers the test results
+        (Chapter~\ref{ch:test-automation}).
+\end{enumerate}
+
 \chapter{Improvements to the generator}
 \label{ch:generator}
 This chapter describes the changes made to the generator in this work.
@@ -770,7 +767,7 @@ of the electronic appendix (Appendix~\ref{ch:e_appendix}).
 \label{sec:existing-solution}
 The generator was developed by Urban to generate a testing matrix for releases
 of the 3scale product~\cite{Urban2024thesis}. Urban compared the existing
-combinatorial tools PROW, PICT and Focus and the value-weighting method of
+combinatorial tools PROW, PICT, and Focus and the value-weighting method of
 Fujimoto et al.\ and implemented his own tool in Python. Its greedy,
 deterministic, row-by-row generation algorithm is inspired by PROW, and its
 prioritisation of values follows the Fujimoto
@@ -783,7 +780,7 @@ Its only argument is a \gls{JSON} file with a mandatory \texttt{Parameters}
 object, which maps each kind to the list of its values, and an optional
 \texttt{Weights} object, which maps values to numeric weights. Options write
 the configurations into a \gls{CSV} file (\texttt{-{}-output}), print how many
-times each value was used (\texttt{-{}-count}) and set the tolerance with which
+times each value was used (\texttt{-{}-count}), and set the tolerance with which
 the weights are checked (\texttt{-{}-margin}, $0.05$ by
 default)~\cite[pp.~23--24]{Urban2024thesis}. The class \texttt{ParametersCheck}
 validates the input, and the class \texttt{Pairwise} generates the
@@ -796,7 +793,7 @@ fill the remaining kinds, it tries the following steps in
 order~\cite[pp.~25--26]{Urban2024thesis}:
 %
 \begin{enumerate}
-  \item find values $B$ and $C$ such that the pairs $(A,B)$, $(B,C)$ and $(A,C)$
+  \item find values $B$ and $C$ such that the pairs $(A,B)$, $(B,C)$, and $(A,C)$
         are all uncovered (\texttt{\_add\_triplet});
   \item find values $B$ and $C$ under the weaker condition that $(A,B)$ and
         either $(B,C)$ or $(A,C)$ are uncovered
@@ -840,7 +837,7 @@ stops with a warning that no further unique configuration meeting the
 requirements can be generated~\cite[p.~28]{Urban2024thesis}.
 
 \paragraph{Shortcomings.} The tests described in
-Section~\ref{sec:test-suite-improvements} revealed two deviations of the
+Section~\ref{sec:test-suite-improvements} revealed three deviations of the
 implementation from this description. First, the third step never adds any
 value, because \texttt{\_add\_any\_triplet} repeats the call of the first step
 with the same arguments immediately after it has failed; this is corrected in
@@ -856,9 +853,8 @@ lacks several properties required for automated matrix testing of Kuadrant:
   \item its tests of the generation verify only the exact output for the
         smallest possible input, and its test suite cannot be measured by a
         coverage tool (Section~\ref{sec:test-suite-improvements});
-  \item it reads only \gls{JSON}, although the Kuadrant and Tekton ecosystem
-        uses \gls{YAML}, and its output cannot be consumed directly by a
-        pipeline step (Section~\ref{sec:formats});
+  \item it reads only \gls{JSON}, although the Kuadrant, Kubernetes, and Tekton ecosystem
+        uses \gls{YAML} (Section~\ref{sec:formats});
   \item an unattended run leaves no adequate diagnostic record, and invalid
         input ends with a Python traceback (Section~\ref{sec:logging});
   \item it is not an installable package and has to be started from the root
@@ -878,21 +874,20 @@ however, compared the output for three kinds of two values each with a
 hard-coded string. Such golden-output tests are too strict, since any change of
 the order or format of the output breaks them, and at the same time too weak,
 since they say nothing about any other input. The tests moreover started the
-generator as a separate process through \texttt{pipenv} and scraped its
-standard error.
+generator as a separate process through \texttt{pipenv} and evaulated its output.
 
 The suite was first migrated to \texttt{CliRunner}, the testing harness of the
 \texttt{click} library, which executes the command in the same interpreter and
-exposes its output, exit code and raised exception. This removed the start-up
-of a shell, \texttt{pipenv} and a new interpreter for every test, which reduced
-the run time of the suite from $2.68$~s to $0.04$~s, and made the code executed
+exposes its output, exit code, and raised exception. This removed the start-up
+of a shell, \texttt{pipenv}, and a new interpreter for every test, which reduced
+the run time of the suite from $2.68$s to $0.04$s, and made the code executed
 by the tests visible to a coverage tool. The input files are now created in the
 temporary directory instead of the working directory.
 
 The central change is an oracle derived from Equation~\eqref{eq:coverage}. The
 helper \texttt{expected\_pairs} computes the set of required pairs $P$ of
 Equation~\eqref{eq:required-pairs} directly from the specification,
-independently of the internal bookkeeping of the generator, and
+independently of the internal state of the generator, and
 \texttt{covered\_pairs} computes the pairs realised by the configurations read
 from the output. The test then asserts the containment
 %
@@ -934,16 +929,6 @@ reachable only through an internal method, and four are not reached by any of
 the chosen specifications. After the changes described in the following
 sections, the suite comprises 91 passing tests and one skipped test.
 
-The results are subject to three limitations. First, in-process tests do not
-traverse the entry point of the generator, so a defect in the way it is started
-escapes them. Such a defect occurred once (Section~\ref{sec:packaging-defect}),
-but its cause, the structure of the repository, was removed by the
-restructuring described there. Second, the tests presuppose that the generator is
-deterministic, so that a single run per specification is representative.
-Third, the coverage criterion is verified only on hand-chosen specifications; a
-property-testing framework sampling specifications at random would provide
-stronger assurance.
-
 \section{Input and output formats}
 \label{sec:formats}
 The configuration of Kuadrant and of the surrounding Kubernetes and Tekton
@@ -969,7 +954,7 @@ valid \gls{JSON} documents, for instance those indented with tab characters.
 The original checker accessed the keys of the document directly, so a missing
 \texttt{Parameters} key ended in an unhandled exception and a misspelt optional
 key was silently ignored. \texttt{ParametersCheck} now enforces a schema: the
-only permitted keys are \texttt{Parameters}, \texttt{Weights} and
+only permitted keys are \texttt{Parameters}, \texttt{Weights}, and
 \texttt{ExcludedPairs} (Section~\ref{sec:excluded-pairs-specification}), the
 weights must be numbers, and all kinds and values must be strings. The
 restriction to strings reflects the role of values as mere labels: the generator
@@ -1005,7 +990,7 @@ Configurations:
 \end{lstlisting}
 %
 Following the convention of composable command-line tools, the output can thus
-be redirected, piped into another program or captured by a pipeline step, while
+be redirected, piped into another program, or captured by a pipeline step, while
 all auxiliary information, including the statistics of \texttt{-{}-count}, is
 written to standard error. These changes intentionally break the backward
 compatibility of the interface; such breaks were preferred over compatibility
@@ -1027,7 +1012,7 @@ logging for events that the user cannot prevent but should be informed
 about~\cite{python-logging-howto}.
 
 Logging was implemented with the Loguru library~\cite{loguru}, whose
-preconfigured logger writes records with a timestamp, level and origin to
+preconfigured logger writes records with a timestamp, level, and origin to
 standard error, which keeps standard output reserved for the configurations.
 The default level is \emph{warning}, so a run without problems produces no
 diagnostic output; the option \texttt{-v} lowers it to \emph{info}, at which a
@@ -1045,7 +1030,7 @@ status one, on which a pipeline step fails.
 The debug records exposed a discrepancy between Urban's design of the zero
 weight, under which no divergence is computed for such a
 value~\cite[p.~26]{Urban2024thesis}, and its implementation. For three kinds
-$P_1 = \{a, b\}$, $P_2 = \{1, 2\}$ and $P_3 = \{x, y\}$ with the weights
+$P_1 = \{a, b\}$, $P_2 = \{1, 2\}$, and $P_3 = \{x, y\}$ with the weights
 $w(a) = 0$ and $w(x) = 3$, the generator stops after six
 configurations with the warning, and the last record lists \texttt{a} among the
 values outside the margin, with a share of $33.3\%$ against a required share of
@@ -1077,7 +1062,7 @@ the configurations of the prioritisation phase only.
 The original implementation was not a Python package: it could neither be
 installed nor imported from outside its repository and had to be started from
 its root by \texttt{pipenv run pairwise}. This section describes a defect caused
-by this arrangement, the restructuring of the repository and the container image
+by this arrangement, the restructuring of the repository, and the container image
 through which the generator is used in the pipeline.
 
 \subsection{Python package}
@@ -1122,9 +1107,10 @@ renamed to \texttt{cli.py} and \texttt{pairwise.py} to \texttt{generator.py},
 the base exception was moved into a module of its own, which imports no other
 module of the package, and a module \texttt{\_\_main\_\_.py} allows the
 generator to be run as \texttt{python -m pairwise}~\cite{python-main}. The file
-\texttt{pyproject.toml} names setuptools as the build backend and declares the
-dependencies \texttt{click}, \texttt{loguru} and \texttt{pyyaml}, the command
-\texttt{pairwise}, and Urban and the author of this thesis as the authors. The
+\texttt{pyproject.toml} names setuptools as the build backend, lists Urban and
+the author of this thesis as the authors, and declares the command
+\texttt{pairwise} and the dependencies \texttt{click}, \texttt{loguru}, and
+\texttt{pyyaml}. The
 Apache~2.0 licence is declared by a licence expression in the \gls{SPDX}
 format~\cite{pep639}. The
 \texttt{Pipfile}~\cite{pipenv} only installs the project in the editable
@@ -1155,9 +1141,9 @@ output, no directory has to be mounted.
 \label{sec:container-ci}
 A GitHub Actions~\cite{github-actions} workflow builds the image on every push
 to the \texttt{master} branch with Buildah~\cite{buildah-build-action} for the
-architectures \texttt{amd64}, \texttt{arm64}, \texttt{ppc64le} and
+architectures \texttt{amd64}, \texttt{arm64}, \texttt{ppc64le}, and
 \texttt{s390x}, using QEMU emulation for the foreign
-ones~\cite{setup-qemu-action}, combines the images into a manifest list and
+ones~\cite{setup-qemu-action}, combines the images into a manifest list, and
 pushes it to Quay.io~\cite{quay, push-to-registry-action} as
 \texttt{quay.io/rhn\_support\_azgabur/pairwise:latest}. A manifest list is a
 single reference to several platform-specific images, of which the container
@@ -1173,8 +1159,8 @@ generator.
 
 \section{Correction of the third generation step}
 \label{sec:third-step}
-Urban describes the third step as a search for three values $B$, $C$ and $D$
-whose pairs $(B,C)$, $(C,D)$ and $(B,D)$ are all
+Urban describes the third step as a search for three values $B$, $C$, and $D$
+whose pairs $(B,C)$, $(C,D)$, and $(B,D)$ are all
 uncovered~\cite[p.~26]{Urban2024thesis}, and his flowchart imposes no condition
 on the pairs of these values with the main value
 $A$~\cite[p.~27]{Urban2024thesis}. The step is thus intended for the situation
@@ -1185,7 +1171,7 @@ but these kinds still have uncovered pairs among themselves. The method
 the first commit of the repository. Replacing the argument does not suffice,
 because \texttt{\_add\_triplet} requires every value already present in the
 configuration, the main value included, to form uncovered pairs with $C$ and
-$D$, and if $(A,C)$, $(A,D)$ and $(C,D)$ are uncovered, the first step has
+$D$, and if $(A,C)$, $(A,D)$, and $(C,D)$ are uncovered, the first step has
 already selected $C$ and $D$. The amended call thus never succeeds where the
 first step failed, which was confirmed on 300 random specifications.
 
@@ -1213,7 +1199,7 @@ specifications with the generator loaded from another commit, by default the
 original implementation. The measured version, referred to as the
 \emph{current implementation}, is the final state of the generator. Apart from
 the third step, it differs from the original implementation only in its input,
-output and logging and in the support for excluded pairs, which does not affect
+output, and logging and in the support for excluded pairs, which does not affect
 specifications without them (Section~\ref{sec:excluded-pairs-algorithm}), so
 the comparison isolates the correction.
 
@@ -1334,7 +1320,7 @@ case for Kuadrant, so its lower bound remains 32 configurations.
 
 \subsection{Uncoverable pairs and unusable values}
 \label{sec:excluded-pairs-implied}
-Consider the kinds $P_1 = \{a, b\}$, $P_2 = \{1, 2\}$ and $P_3 = \{x, y\}$ with
+Consider the kinds $P_1 = \{a, b\}$, $P_2 = \{1, 2\}$, and $P_3 = \{x, y\}$ with
 the excluded pairs $(a, x)$ and $(1, y)$. A configuration containing the pair
 $(a, 1)$ needs a value of $P_3$, but $x$ is excluded with $a$ and $y$ with $1$,
 so no valid configuration contains $(a, 1)$. If such a pair remained among the
@@ -1352,7 +1338,7 @@ and reported by a warning.
 
 A value whose pairs are all excluded or uncoverable cannot appear in any valid
 configuration, either directly, when it is excluded with every value of another
-kind, or indirectly: with the excluded pairs $(a, 1)$, $(a, x)$ and $(2, y)$,
+kind, or indirectly: with the excluded pairs $(a, 1)$, $(a, x)$, and $(2, y)$,
 the value $a$ requires the values $2$ and $y$, which exclude each other. Such a
 specification is rejected by the new exception \texttt{UnusableValue}, as the
 value most likely indicates a mistake and would break the prioritisation, which
@@ -1418,7 +1404,9 @@ and final matrices for all 300 random specifications.
 \begin{figure}[p]
   \centering
   \includegraphics[width=\textwidth,height=0.82\textheight,keepaspectratio]{figures/flowchart.pdf}
-  \caption{Flowchart of the generation of configurations with prioritisation
+  \caption[Flowchart of the generation of configurations with prioritisation
+    after the introduction of excluded pairs]{Flowchart of the generation of
+    configurations with prioritisation
     after the introduction of excluded pairs, adapted from Figure~6.2
     in~\cite[p.~29]{Urban2024thesis}. Orange states are unchanged, orange states
     outlined in blue accept only compatible values, and blue states and
@@ -1473,9 +1461,9 @@ default.
 
 \chapter{Test automation}
 \label{ch:test-automation}
-Chapter~\ref{ch:pairwise} reduced the matrix of Kuadrant to a feasible number
-of configurations, and Chapter~\ref{ch:generator} turned the generator into a
-tool that can be run unattended. This chapter concerns the execution of the
+Section~\ref{sec:pairwise-kuadrant} reduced the matrix of Kuadrant to a feasible
+number of configurations, and Chapter~\ref{ch:generator} turned the generator
+into a tool that can be run unattended. This chapter concerns the execution of the
 generated configurations. Section~\ref{sec:cicd} introduces \gls{CI}/\gls{CD}
 pipelines, and Sections~\ref{sec:tekton} and~\ref{sec:reportportal} describe
 Tekton, in which the pipelines of the Kuadrant project are written, and
@@ -1496,15 +1484,15 @@ decision rather than a technical undertaking, whereas in \emph{continuous
 deployment}, every change that passes the pipeline is released
 automatically~\cite{fowler-ci}. The \gls{ISTQB} syllabus places these practices
 in the context of DevOps, an approach in which development, including testing,
-and operations cooperate to build, test and release code through an automated
+and operations cooperate to build, test, and release code through an automated
 \emph{delivery pipeline}~\cite[pp.~25, 55]{istqb-ctfl-v4}, and it singles out
 regression testing as a strong candidate for
 automation~\cite[p.~29]{istqb-ctfl-v4}.
 
 A \emph{pipeline} is an automated sequence of stages, typically building,
-testing and deploying the software, each of which consumes the outputs of its
+testing, and deploying the software, each of which consumes the outputs of its
 predecessors. It is defined as code under version control, started by an event
-such as a push, a schedule or a manual request, and its stages usually run in
+such as a push, a schedule, or a manual request, and its stages usually run in
 containers, which provide an isolated and reproducible environment. The
 generator itself follows this model: GitHub Actions~\cite{github-actions}
 workflows run its linters and tests on every change and publish its container
@@ -1524,7 +1512,7 @@ dominates the cost of a configuration and therefore most needs to be automated.
 Such pipelines are best run where the environments are, i.e.\ on a cluster with
 access to the cloud accounts and secrets of the team, which is the purpose for
 which Tekton was designed. The syllabus also warns of the risks of automation
-tools, such as a vendor that retires the tool, abandoned open-source software or
+tools, such as a vendor that retires the tool, abandoned open-source software, or
 incompatibility with the development platform~\cite[p.~59]{istqb-ctfl-v4},
 which are relevant to the choice of a pipeline framework.
 
@@ -1532,12 +1520,12 @@ which are relevant to the choice of a pipeline framework.
 \label{sec:tekton}
 Tekton is an open-source framework for building \gls{CI}/\gls{CD} pipelines
 that runs as an extension of a Kubernetes cluster: its building blocks are
-custom resources, so pipelines are created, started and inspected through the
+custom resources, so pipelines are created, started, and inspected through the
 Kubernetes \gls{API} like any other resource~\cite{tekton-overview}. The project
 started in 2018, was contributed by Google to the newly founded Continuous
-Delivery Foundation in 2019~\cite{cdf-launch} and was accepted into the
+Delivery Foundation in 2019~\cite{cdf-launch}, and was accepted into the
 \gls{CNCF} at the incubating level in March 2026~\cite{cncf-tekton}. It is
-developed by a multi-vendor community including Red Hat, Google and IBM and is
+developed by a multi-vendor community including Red Hat, Google, and IBM and is
 the basis of Red Hat OpenShift Pipelines~\cite{cncf-tekton-incubating}, the
 distribution installed on the clusters on which the Kuadrant pipelines run. With
 respect to the risks mentioned above, Tekton is thus maintained by several
@@ -1565,7 +1553,7 @@ tekton-tasks, tekton-pipelines}:
 %
 All of them are namespaced resources described in \gls{YAML}, so they can be
 stored in Git and applied to a cluster like any other manifest, and a
-PipelineRun can be created from a manifest, by the \gls{CLI} \texttt{tkn} or
+PipelineRun can be created from a manifest, by the \gls{CLI} \texttt{tkn}, or
 from the OpenShift web console. Since tasks run in separate pods, they exchange
 data through \emph{parameters}, inputs substituted into the definitions;
 \emph{results}, small values written by a task and consumed by other tasks,
@@ -1608,7 +1596,7 @@ attachments~\cite{reportportal-glossary}. Launches can be labelled with
 grouped~\cite{reportportal-glossary}, and the history of every test is kept
 across launches, so its results can be followed from one nightly run to the
 next~\cite{reportportal-history}. Every failed test is assigned a defect type,
-such as \enquote{Product bug}, \enquote{Automation bug} or \enquote{System
+such as \enquote{Product bug}, \enquote{Automation bug}, or \enquote{System
 issue}, by a person or by an auto-analysis based on previously investigated
 failures~\cite{reportportal-investigation, reportportal-auto-analysis}. For
 matrix testing, this distinction is essential, since a failure observed on only
@@ -1628,7 +1616,7 @@ pipelines and 57 reusable tasks from nine contributors, the author of this
 thesis among them. The pipelines run in a
 dedicated namespace of an OpenShift cluster with OpenShift Pipelines, and the
 secrets they use, such as the credentials for the cloud accounts, the clusters
-under test and ReportPortal, are kept outside the public repository.
+under test, and ReportPortal, are kept outside the public repository.
 
 \subsection{Organisation of the repository}
 \label{sec:pipeline-organisation}
@@ -1642,7 +1630,7 @@ a task shared by several pipelines is defined in exactly one
 place~\cite{testsuite-pipelines}. Most tasks run in the tools image
 \texttt{quay.io/kuadrant/testsuite-pipelines-tools}, which contains Python and
 the command-line clients needed to manage clusters and deploy software, such as
-\texttt{oc}, \texttt{helm} and the clients of the cloud providers.
+\texttt{oc}, \texttt{helm}, and the clients of the cloud providers.
 The tasks that run the tests use the image of the test
 suite~\cite{kuadrant-testsuite}, and the upload of the results uses the image
 of \texttt{rptool}.
@@ -1738,7 +1726,8 @@ environment. Its graph of tasks is shown in Figure~\ref{fig:nightly-pipeline}.
     \node[draw, dotted, rounded corners, fit=(upload)(del), inner sep=2mm,
           label={[font=\scriptsize\rmfamily]right:\texttt{finally}}] {};
   \end{tikzpicture}
-  \caption{Graph of tasks of the pipeline \texttt{test-nightly}. An arrow means
+  \caption[Graph of tasks of the pipeline \texttt{test-nightly}]{Graph of
+    tasks of the pipeline \texttt{test-nightly}. An arrow means
     that a task runs after another one; the dashed tasks are \texttt{finally}
     tasks, which run after all other tasks regardless of their outcome. The
     names of the test tasks are shortened by omitting the prefix
@@ -1750,7 +1739,7 @@ The run first checks that the operator catalog image of the current nightly
 build of Kuadrant exists, so that no cluster is created in vain. Three
 OpenShift clusters are then provisioned on \gls{AWS} in parallel by
 \texttt{osia}~\cite{osia}, with the version of OpenShift, the \gls{CPU}
-architecture and the instance types given by parameters, and Kuadrant together
+architecture, and the instance types given by parameters, and Kuadrant together
 with the tools required by the test suite is deployed on each of them by the
 task \texttt{helm-deploy} through the Helm charts of the Kuadrant
 project~\cite{helm, kuadrant-helm-charts}. The tools include Keycloak and all
@@ -1762,7 +1751,7 @@ with Google Cloud \gls{DNS} and once with Azure \gls{DNS}; the provider is
 selected only by the environment variable
 \texttt{KUADRANT\_\allowbreak CONTROL\_\allowbreak PLANE\_\_\allowbreak provider\_\allowbreak secret},
 which names the Secret with its credentials. The second chain runs the
-standalone Authorino, multi-cluster and disruptive tests on the other two
+standalone Authorino, multi-cluster, and disruptive tests on the other two
 clusters. Finally, all results are uploaded to ReportPortal as one launch and
 the clusters are deleted, unless the parameter \texttt{cleanup} keeps them for
 debugging.
@@ -1770,7 +1759,7 @@ debugging.
 The nightly pipeline thus already performs every step that matrix testing
 requires for a single configuration, without manual intervention. This
 configuration is, however, fixed by the default values of its parameters: the
-latest OpenShift on \gls{AWS}, the \texttt{arm64} architecture and the
+latest OpenShift on \gls{AWS}, the \texttt{arm64} architecture, and the
 \texttt{ossm3} provider.
 
 \subsection{Other pipelines}
@@ -1780,8 +1769,8 @@ The remaining test pipelines combine the same building blocks.
 \texttt{test-osd} provisions OpenShift Dedicated on \gls{AWS} or Google Cloud or
 Red Hat OpenShift Service on AWS, as selected by its parameter
 \texttt{cluster-type}, and \texttt{test-aro} provisions Azure Red Hat OpenShift.
-\texttt{test-ocp-aws}, \texttt{test-eks} and \texttt{test-aks} provision
-self-managed OpenShift on \gls{AWS}, Amazon EKS and Azure AKS, respectively, and
+\texttt{test-ocp-aws}, \texttt{test-eks}, and \texttt{test-aks} provision
+self-managed OpenShift on \gls{AWS}, Amazon EKS, and Azure AKS, respectively, and
 further pipelines test upgrades of Kuadrant and an installation without
 internet access.
 
@@ -1790,8 +1779,8 @@ internet access.
 Every kind of the specification of Kuadrant corresponds to a choice of pipeline
 or to a pipeline parameter. The kind \texttt{OCP} selects the pipeline, i.e.\
 \texttt{test-ocp-aws} with the parameter \texttt{installer-version} for the
-versions of OpenShift, \texttt{test-osd} with the parameter
-\texttt{cluster-type} for \texttt{osd-aws}, \texttt{osd-gcp} and \texttt{rosa},
+versions of OpenShift; \texttt{test-osd} with the parameter
+\texttt{cluster-type} for \texttt{osd-aws}, \texttt{osd-gcp}, and \texttt{rosa};
 and \texttt{test-aro} for \texttt{aro}. The kind \texttt{arch} corresponds to
 the parameter \texttt{installer-arch} of the pipelines provisioning clusters by
 \texttt{osia}, \texttt{istioProvider} to the parameter \texttt{istio-provider},
@@ -1806,7 +1795,7 @@ Measured against the definition in Section~\ref{sec:matrix-testing}, the
 existing pipelines automate the second and third steps of automated matrix
 testing for a single configuration, but not the process as a whole. No pipeline
 generates or reads a testing matrix: a person translates each configuration into
-a pipeline and its parameters, starts the runs one by one and keeps track of the
+a pipeline and its parameters, starts the runs one by one, and keeps track of the
 tested configurations, and the resulting launches in ReportPortal are related
 neither to their configurations nor to the coverage of the matrix. These gaps
 are closed by the integration described in the following section.
@@ -1819,16 +1808,16 @@ developed by the author in the repository
 \texttt{Kuadrant/testsuite-pipelines}~\cite{testsuite-pipelines} and included in
 the electronic appendix. A single run of the pipeline, referred to as a
 \emph{matrix run}, generates the matrix from a specification, starts the testing
-of every generated configuration and gathers the results of all of them in
-ReportPortal, and thus implements all three steps of automated matrix testing.
+of every generated configuration, and gathers the results of all of them in
+ReportPortal, thereby implementing all three steps of automated matrix testing.
 
 \subsection{Design}
 \label{sec:integration-design}
 The central design decision concerns the unit of execution. Every configuration
 except those with the CoreDNS provider (Section~\ref{sec:integration-mapping})
 can already be tested by one of the existing pipelines \texttt{test-osd},
-\texttt{test-aro} and \texttt{test-ocp-aws}, which provision a cluster, deploy
-Kuadrant, run the test suite, upload the results and delete the cluster, and
+\texttt{test-aro}, and \texttt{test-ocp-aws}, which provision a cluster, deploy
+Kuadrant, run the test suite, upload the results, and delete the cluster, and
 which the team maintains independently of the matrix. The integration therefore
 starts these pipelines, one PipelineRun for every configuration, referred to as
 a \emph{child PipelineRun}. A configuration is thus tested exactly as when the
@@ -1866,7 +1855,7 @@ generator remains applicable to other products, such as 3scale.
 The pipeline \texttt{test-matrix} consists of two tasks, shown in
 Figure~\ref{fig:matrix-pipeline}. The task \texttt{pairwise-generate} generates
 the matrix, and the task \texttt{run-matrix-configurations} translates the
-configurations into child PipelineRuns, starts them and waits for their
+configurations into child PipelineRuns, starts them, and waits for their
 completion. The matrix is passed between the tasks as the file
 \texttt{configurations.json} in the shared workspace rather than as a result,
 because in the \gls{JSON} format the matrix of Kuadrant already occupies 3985 of
@@ -1895,11 +1884,12 @@ passed unchanged to every child PipelineRun.
     \node[font=\scriptsize\rmfamily, below=2mm of c2]
       {one PipelineRun per configuration, at most \texttt{concurrency} at a time};
   \end{tikzpicture}
-  \caption{Structure of the pipeline \texttt{test-matrix}. The solid arrow means
+  \caption[Structure of the pipeline \texttt{test-matrix}]{Structure of the
+    pipeline \texttt{test-matrix}. The solid arrow means
     that a task runs after another one; the dashed arrows denote child
     PipelineRuns of the existing pipelines created by the task
     \texttt{run-matrix-configurations}, each of which provisions its own
-    cluster, deploys Kuadrant, runs the test suite, uploads the results and
+    cluster, deploys Kuadrant, runs the test suite, uploads the results, and
     deletes the cluster.}
   \label{fig:matrix-pipeline}
 \end{figure}
@@ -1976,14 +1966,14 @@ provisioned.
 Every child PipelineRun further receives values derived from the configuration
 and from the parent PipelineRun, whose name and \gls{UID} are available through
 the context variables of Tekton~\cite{tekton-variables}. The name of the cluster
-consists of a prefix, the first five characters of the \gls{UID} of the parent
+consists of a prefix, the first five characters of the \gls{UID} of the parent,
 and the index of the configuration, e.g.\ \texttt{kmx-3fa9c-11}, which is
 unique even when several matrix runs proceed at the same time. Unlike in the
 individual pipelines, the parameter \texttt{cleanup} is enabled by default, so
 that every cluster is deleted after its tests. The child PipelineRun receives
 three timeouts, given by the parameters \texttt{pipeline-timeout},
-\texttt{tasks-timeout} and \texttt{finally-timeout}, which by default limit the
-whole PipelineRun to four and a half hours, its regular tasks to four hours and
+\texttt{tasks-timeout}, and \texttt{finally-timeout}, which by default limit the
+whole PipelineRun to four and a half hours, its regular tasks to four hours, and
 its \texttt{finally} tasks to 30 minutes~\cite{tekton-pipelineruns}. The
 separate timeout of the \texttt{finally} tasks ensures that the deletion of the
 cluster is not interrupted when the regular tasks exceed their timeout,
@@ -1997,7 +1987,7 @@ shown in Appendix~\ref{ch:matrix-pipelinerun}.
 \subsection{Scheduling of the runs}
 \label{sec:integration-scheduling}
 Clusters consume the quotas of the cloud accounts, are subject to the rate
-limits of the \gls{API}s of the cloud providers and incur costs for every hour
+limits of the \gls{API}s of the cloud providers, and incur costs for every hour
 of their existence, so the number of child PipelineRuns running at the same time
 is limited by the parameter \texttt{concurrency}, four by default. The
 configurations are kept in a queue, and as long as fewer than
@@ -2021,7 +2011,7 @@ configuration and fails if at least one configuration failed, so a failed
 configuration does not prevent the testing of the others, yet the status of the
 parent signals that the matrix was not executed completely.
 
-With $n$ configurations, concurrency $c$ and the timeout $t$ of a child
+With $n$ configurations, concurrency $c$, and the timeout $t$ of a child
 PipelineRun, the parent runs for at most $\lceil n / c \rceil \cdot t$,
 neglecting the generation and the polling interval. For the
 24 executable configurations of Kuadrant with the default values, this amounts
@@ -2040,12 +2030,15 @@ Every child PipelineRun uploads its results to ReportPortal by the task
 \texttt{rptool-upload}, so the results of all configurations reach ReportPortal
 without any further step. To relate each launch to its configuration, the values
 of the configuration would ideally be attached to the launch as attributes, but
-\texttt{rptool} does not support attributes at the time of writing. The
-configuration is therefore encoded in the name of the launch, which consists of
+\texttt{rptool} does not support attributes provided by run flag at the time of writing.
+Currently an only way to add new attributes to the test run is to create a new
+info-collector in \texttt{testsuite} itself, this was decided to be done as a future work,
+see chapter \ref{ch:future-work}.
+Configuration is therefore encoded in the name of the launch, which consists of
 the prefix given by the parameter \texttt{launch-name} followed by the values,
 for instance \texttt{kuadrant-v1.6.1-rc4-4.20-arm64-ossm3-dns-aws}, in line with
 the naming used by the team for release testing. The description of the launch
-states the name of the matrix run, the index of the configuration and the values
+states the name of the matrix run, the index of the configuration, and the values
 with their kinds, e.g.\ \enquote{Pairwise matrix test-matrix-pvw388,
 configuration 11/32: OCP=4.20, arch=arm64, istioProvider=ossm3,
 dnsProvider=dns-aws}, which removes the ambiguity of values containing hyphens.
@@ -2053,7 +2046,7 @@ All launches of a matrix run share the prefix and can thus be found together.
 
 ReportPortal serves as the permanent record of the results, the logs of the
 PipelineRuns serve only the investigation of failures, and the summary table of
-the parent shows at a glance which configurations were tested, skipped or
+the parent shows at a glance which configurations were tested, skipped, or
 failed. The only manual actions left are the creation of the ConfigMap with the
 specification and the start of a single PipelineRun, which can in turn be
 scheduled by a CronJob in the same way as the nightly pipeline.
@@ -2062,7 +2055,7 @@ scheduled by a CronJob in the same way as the nightly pipeline.
 \label{ch:evaluation}
 This chapter evaluates the system on a complete matrix run, which tested
 release~1.6.1 of Kuadrant. Sections~\ref{sec:eval-setup}
-to~\ref{sec:eval-results} describe the setup of the run, its course and the
+to~\ref{sec:eval-results} describe the setup of the run, its course, and the
 gathered test results, and Section~\ref{sec:eval-discussion} assesses them with
 respect to the goal of the thesis.
 
@@ -2084,7 +2077,7 @@ electronic appendix, yields the identical matrix in the same order, which
 confirms that a matrix run is reproducible
 (Section~\ref{sec:integration-generation}). The eight configurations containing
 \texttt{dns-coredns} were skipped, and the remaining 24 were started as child
-PipelineRuns of \texttt{test-ocp-aws} (12), \texttt{test-osd} (9) and
+PipelineRuns of \texttt{test-ocp-aws} (12), \texttt{test-osd} (9), and
 \texttt{test-aro} (3).
 
 \section{Course of the run}
@@ -2099,7 +2092,8 @@ start of the matrix run.
 \begin{figure}[htbp]
   \centering
   \includegraphics[width=\textwidth]{figures/matrix_run.pdf}
-  \caption{Child PipelineRuns of the evaluated matrix run in the four slots of
+  \caption[Child PipelineRuns of the evaluated matrix run]{Child PipelineRuns
+    of the evaluated matrix run in the four slots of
     the concurrency limit, labelled by the indices of their configurations and
     divided into phases by the start and the end of their launches in
     ReportPortal. Configuration~31 timed out and was repeated manually after
@@ -2110,7 +2104,7 @@ start of the matrix run.
 The phases in Figure~\ref{fig:matrix-run} are delimited by the launches in
 ReportPortal, which begin with the first test result and end with the upload of
 the results. The provisioning of the cluster and the deployment of Kuadrant took
-70~minutes in the median, the tests including the upload 54~minutes and the
+70~minutes in the median, the tests including the upload 54~minutes, and the
 deletion of the cluster 10~minutes. The preparation of the environment took
 longer than the tests in 18 of the 24 configurations, which confirms that the
 environment rather than the test suite determines the cost of a configuration
@@ -2136,7 +2130,7 @@ would take six to eight working days.
 \section{Test results}
 \label{sec:eval-results}
 Table~\ref{tab:matrix-results} lists the results of the 24 launches. Of the
-12,648 test results, 12,203 ($96.5\%$) passed, 349 ($2.8\%$) failed and 96
+12,648 test results, 12,203 ($96.5\%$) passed, 349 ($2.8\%$) failed, and 96
 ($0.8\%$), the same four tests in every configuration, were skipped; the six
 results of the information collection contained in every launch are not
 counted.
@@ -2183,7 +2177,7 @@ counted.
 \end{table}
 
 The failures are distributed unevenly: the median configuration has eight failed
-tests, while configurations~11, 15 and~24 together account for 197 of the 349
+tests, while configurations~11, 15, and~24 together account for 197 of the 349
 failures. Of the 187 distinct failed tests, 126 failed in a single
 configuration, 112 of them in one of these three, whose test phases were also
 among the longest. Most of these failures are unexpected \gls{HTTP} status codes
@@ -2237,8 +2231,8 @@ The run also revealed the cost of keeping \texttt{dns-coredns} in the
 specification (Section~\ref{sec:integration-mapping}). The 24 executed
 configurations cover only 65 of the 68 pairs not containing
 \texttt{dns-coredns}: the pairs $(\texttt{4.22}, \texttt{amd64})$,
-$(\texttt{aro}, \texttt{ossm3})$ and $(\texttt{4.21}, \texttt{built-in})$
-occurred only in the skipped configurations~1, 5 and~10, so that, for instance,
+$(\texttt{aro}, \texttt{ossm3})$, and $(\texttt{4.21}, \texttt{built-in})$
+occurred only in the skipped configurations~1, 5, and~10, so that, for instance,
 Azure Red Hat OpenShift was never tested with OpenShift Service Mesh. Skipping
 configurations thus has the same effect as removing infeasible configurations
 from a generated matrix (Section~\ref{sec:kuadrant-matrix}). Without
@@ -2300,7 +2294,7 @@ generation and execution of a testing matrix for the Kuadrant project. The
 resulting system consists of the improved pairwise generator and of a new
 Tekton pipeline: a single run of the pipeline generates a pairwise matrix from a
 specification of parameters, tests every executable configuration on a newly
-provisioned cluster and gathers the results in ReportPortal, so that the only manual
+provisioned cluster, and gathers the results in ReportPortal, so that the only manual
 actions left are the maintenance of the specification and the start of the
 pipeline.
 
@@ -2317,7 +2311,7 @@ The generator was therefore modernised and extended. Its test suite verifies
 the pairwise coverage criterion by an oracle independent of the implementation
 and revealed a defective step of the generation algorithm and a failure on
 single-kind input. The generator reads specifications in \gls{YAML} as well as
-\gls{JSON}, validates their structure, writes machine-readable output and logs
+\gls{JSON}, validates their structure, writes machine-readable output, and logs
 its progress. It can be installed as a Python package and is distributed as a
 container image built automatically for four architectures. The corrected third step of the
 generation brings the implementation in line with Urban's design; on 300 random
@@ -2336,10 +2330,10 @@ implementation.
 
 The pipeline \texttt{test-matrix} integrates the generator with the existing
 pipelines of the Kuadrant quality engineering team. Instead of duplicating them,
-it starts the existing pipeline that provisions a cluster of the required
-platform, deploys Kuadrant and runs the test suite for every configuration,
-limits the number of clusters existing at the same time, and relates every
-launch in ReportPortal to its configuration. With the default settings, the 24
+it starts, for every configuration, the existing pipeline that provisions a
+cluster of the required platform, deploys Kuadrant, and runs the test suite. It
+further limits the number of clusters existing at the same time and relates
+every launch in ReportPortal to its configuration. With the default settings, the 24
 currently executable configurations of the Kuadrant matrix are tested within at
 most 27 hours, whereas at the rate of three to four configurations a day
 reported for 3scale, their manual execution would take six to eight working
@@ -2354,13 +2348,13 @@ further showed that skipping the configurations with CoreDNS leaves three pairs
 untested, which a specification without this value avoids.
 
 The contribution of the author comprises the analysis of the matrix of
-Kuadrant, the improvements of the generator and the design, implementation and
+Kuadrant, the improvements of the generator, and the design, implementation, and
 evaluation of the pipeline \texttt{test-matrix} with its tasks. The remaining
 directions, outlined in Chapter~\ref{ch:future-work}, include the correction of
 the handling of zero weights, a scheduling of matrix runs that takes the
 individual cloud providers into account, the deletion of clusters in
 \texttt{finally} tasks of all pipelines started by the matrix run, the support
-for CoreDNS in the pipelines and the support for launch attributes in
+for CoreDNS in the pipelines, and the support for launch attributes in
 \texttt{rptool}.
 
 \appendix
@@ -2376,12 +2370,14 @@ Figure~\ref{fig:difference} compares the two implementations specification by
 specification. In the pairwise phase, 293 of the 300 specifications yield
 matrices of the same size, and no single matrix changes by more than $4.2\%$.
 In the complete generation, 294 specifications yield matrices of the same size,
-two are smaller and four larger.
+two are smaller, and four larger.
 
 \begin{figure}[htbp]
   \centering
   \includegraphics[width=\textwidth]{figures/difference.pdf}
-  \caption{Difference in the number of configurations between the current
+  \caption[Difference in the number of configurations between the current
+    implementation and the original one]{Difference in the number of
+    configurations between the current
     implementation and the original one for each of the 300 random
     specifications, for the pairwise phase of the generation (left) and for the
     complete generation including prioritisation (right). The vertical axis,
@@ -2398,8 +2394,9 @@ curves of the two implementations overlap.
 \begin{figure}[htbp]
   \centering
   \includegraphics[width=0.85\textwidth]{figures/growth.pdf}
-  \caption{Median size of the full matrix and of the pairwise matrix by the
-    number of kinds; the bands cover the middle $50\%$ of the specifications.
+  \caption[Median size of the full matrix and of the pairwise matrix by the
+    number of kinds]{Median size of the full matrix and of the pairwise matrix
+    by the number of kinds; the bands cover the middle $50\%$ of the specifications.
     The vertical axis is logarithmic.}
   \label{fig:growth}
 \end{figure}
@@ -2414,9 +2411,10 @@ The distributions of the two implementations are nearly identical.
 \begin{figure}[htbp]
   \centering
   \includegraphics[width=0.85\textwidth]{figures/lower_bound.pdf}
-  \caption{Ratio of the size of the pairwise matrix to its lower bound, grouped
+  \caption[Ratio of the size of the pairwise matrix to its lower bound]{Ratio
+    of the size of the pairwise matrix to its lower bound, grouped
     by the number of kinds. The boxes span the middle $50\%$ of the
-    specifications, the white line marks the median and the dashed line the
+    specifications, the white line marks the median, and the dashed line the
     lower bound.}
   \label{fig:lower-bound}
 \end{figure}
@@ -2429,7 +2427,8 @@ for all 300 specifications.
 \begin{figure}[htbp]
   \centering
   \includegraphics[width=0.85\textwidth]{figures/runtime.pdf}
-  \caption{Duration of the complete generation, including prioritisation, by
+  \caption[Duration of the complete generation by the number of required
+    pairs]{Duration of the complete generation, including prioritisation, by
     the number of required pairs. Both axes are logarithmic.}
   \label{fig:runtime}
 \end{figure}
@@ -2440,7 +2439,7 @@ Listing~\ref{lst:matrix-pipelinerun} shows an abridged child PipelineRun
 created by the task \texttt{run-matrix-configurations}
 (Section~\ref{sec:integration-mapping}) for the eleventh configuration of the
 Kuadrant matrix. The parameters shared by all configurations, the service
-account and the workspace are omitted. The \gls{UID} in the name of the cluster
+account, and the workspace are omitted. The \gls{UID} in the name of the cluster
 is shortened for illustration.
 %
 \begin{lstlisting}[caption={PipelineRun created for the configuration \texttt{4.20}, \texttt{arm64}, \texttt{ossm3}, \texttt{dns-aws} (abridged).},label={lst:matrix-pipelinerun}]
