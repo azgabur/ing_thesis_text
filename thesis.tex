@@ -165,8 +165,9 @@ which express constraints between the components. Chapter~\ref{ch:test-automatio
 introduces continuous integration and delivery pipelines, Tekton and
 ReportPortal, analyses the existing pipelines of the Kuadrant project and
 describes the new pipeline that integrates them with the generator.
-Chapter~\ref{ch:future-work} outlines future work, and the Conclusion
-summarises the results.
+Chapter~\ref{ch:evaluation} evaluates the system on a matrix run that tested
+release~1.6.1 of Kuadrant. Chapter~\ref{ch:future-work} outlines future work,
+and the Conclusion summarises the results.
 
 \chapter{Background and goal}
 \label{ch:first}
@@ -1935,7 +1936,8 @@ offering with \texttt{arm64} is rejected. A kind omitted from the specification
 takes the default of the respective pipeline. The configurations containing
 \texttt{dns-coredns}, eight of the 32, are skipped and reported, because the
 pipelines cannot yet prepare an environment for CoreDNS; the value can thus
-remain in the specification until they can. Any value or kind not listed in
+remain in the specification until they can, at a cost in coverage evaluated in
+Section~\ref{sec:eval-discussion}. Any value or kind not listed in
 Table~\ref{tab:matrix-mapping} is an error, and since all configurations are
 translated before the first
 PipelineRun is created, such an error ends the task before any cluster is
@@ -1984,7 +1986,10 @@ three timeouts, given by the parameters \texttt{pipeline-timeout},
 whole PipelineRun to four and a half hours, its regular tasks to four hours and
 its \texttt{finally} tasks to 30 minutes~\cite{tekton-pipelineruns}. The
 separate timeout of the \texttt{finally} tasks ensures that the deletion of the
-cluster is not interrupted when the regular tasks exceed their timeout. The
+cluster is not interrupted when the regular tasks exceed their timeout,
+provided that the deletion is a \texttt{finally} task, which of the three
+pipelines holds only for \texttt{test-ocp-aws}
+(Section~\ref{sec:eval-discussion}). The
 PipelineRun is further labelled with the name of the parent under the key
 \texttt{qe.kuadrant.io/matrix-run}. An example of a child PipelineRun is
 shown in Appendix~\ref{ch:matrix-pipelinerun}.
@@ -2053,6 +2058,205 @@ failed. The only manual actions left are the creation of the ConfigMap with the
 specification and the start of a single PipelineRun, which can in turn be
 scheduled by a CronJob in the same way as the nightly pipeline.
 
+\chapter{Evaluation}
+\label{ch:evaluation}
+This chapter evaluates the system on a complete matrix run, which tested
+release~1.6.1 of Kuadrant. Sections~\ref{sec:eval-setup}
+to~\ref{sec:eval-results} describe the setup of the run, its course and the
+gathered test results, and Section~\ref{sec:eval-discussion} assesses them with
+respect to the goal of the thesis.
+
+\section{Setup of the matrix run}
+\label{sec:eval-setup}
+The matrix run \texttt{test-matrix-fiy61o} was started on 12~December 2026 with
+the default parameters described in Section~\ref{sec:generator-tekton} and with
+the specification of Table~\ref{tab:kuadrant-spec}, including the excluded pairs
+of Listing~\ref{lst:excluded-pairs}. Kuadrant was installed from the operator
+catalog image of release~1.6.1, and the test suite ran the make target
+\texttt{test}, which comprises 527 single-cluster tests. The target uses the
+option \texttt{-{}-enforce}, which makes a test fail instead of being skipped when
+the environment lacks a capability that the test
+requires~\cite{kuadrant-testsuite}.
+
+The task \texttt{pairwise-generate} generated the 32 configurations of the
+pairwise matrix. The generator, run locally on the specification from the
+electronic appendix, yields the identical matrix in the same order, which
+confirms that a matrix run is reproducible
+(Section~\ref{sec:integration-generation}). The eight configurations containing
+\texttt{dns-coredns} were skipped, and the remaining 24 were started as child
+PipelineRuns of \texttt{test-ocp-aws} (12), \texttt{test-osd} (9) and
+\texttt{test-aro} (3).
+
+\section{Course of the run}
+\label{sec:eval-course}
+Figure~\ref{fig:matrix-run} shows the child PipelineRuns in the four slots of
+the concurrency limit. Every slot was refilled within one minute of the
+completion of its PipelineRun, so four configurations were tested at the same
+time for 12.4 hours, until the queue was exhausted. Of the 24 child
+PipelineRuns, 23 completed successfully, the last of them 14.3 hours after the
+start of the matrix run.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{figures/matrix_run.pdf}
+  \caption{Child PipelineRuns of the evaluated matrix run in the four slots of
+    the concurrency limit, labelled by the indices of their configurations and
+    divided into phases by the start and the end of their launches in
+    ReportPortal. Configuration~31 timed out and was repeated manually after
+    the end of the matrix run.}
+  \label{fig:matrix-run}
+\end{figure}
+
+The phases in Figure~\ref{fig:matrix-run} are delimited by the launches in
+ReportPortal, which begin with the first test result and end with the upload of
+the results. The provisioning of the cluster and the deployment of Kuadrant took
+70~minutes in the median, the tests including the upload 54~minutes and the
+deletion of the cluster 10~minutes. The preparation of the environment took
+longer than the tests in 18 of the 24 configurations, which confirms that the
+environment rather than the test suite determines the cost of a configuration
+(Section~\ref{sec:cicd}).
+
+The tests of configuration~31 were still running when its regular tasks reached
+the timeout of four hours, and Tekton stopped the PipelineRun. Since
+\texttt{test-osd} uploads the results and deletes the cluster in regular tasks
+rather than in \texttt{finally} tasks, both steps were skipped: no results
+reached ReportPortal, and the cluster remained. The matrix run failed 16.5 hours
+after its start, having waited only for this configuration during its last 2.2
+hours. The cluster was then deleted by the pipeline \texttt{infra-delete-osd},
+and the configuration was repeated by a copy of its child PipelineRun with a new
+cluster name and longer timeouts. The repetition completed regularly in 138
+minutes, and the cause of the stall remains unknown.
+
+In total, the 24 child PipelineRuns took 57.5 hours, which the concurrency limit
+compressed into the 16.5 hours of the matrix run, well below the upper bound of
+27 hours (Section~\ref{sec:integration-scheduling}). At the rate of three to
+four configurations a day~\cite[pp.~2--3]{Urban2024thesis}, testing them by hand
+would take six to eight working days.
+
+\section{Test results}
+\label{sec:eval-results}
+Table~\ref{tab:matrix-results} lists the results of the 24 launches. Of the
+12,648 test results, 12,203 ($96.5\%$) passed, 349 ($2.8\%$) failed and 96
+($0.8\%$), the same four tests in every configuration, were skipped; the six
+results of the information collection contained in every launch are not
+counted.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \begin{tabular}{r>{\ttfamily}l>{\ttfamily}l>{\ttfamily}l>{\ttfamily}lrrr}
+    \hline
+    No. & OCP & arch & istioProvider & dnsProvider & Duration & Tests & Failed \\
+    \hline
+    2 & 4.21 & amd64 & ossm3 & dns-azure & 142 & 55 & 7 \\
+    3 & 4.20 & amd64 & built-in & dns-gcp & 133 & 50 & 5 \\
+    4 & 4.19 & amd64 & ossm3 & dns-aws & 131 & 49 & 1 \\
+    6 & osd-gcp & amd64 & built-in & dns-azure & 113 & 49 & 10 \\
+    7 & osd-aws & amd64 & ossm3 & dns-gcp & 128 & 64 & 9 \\
+    8 & rosa & amd64 & built-in & dns-aws & 157 & 78 & 7 \\
+    9 & 4.22 & arm64 & ossm3 & dns-azure & 138 & 52 & 4 \\
+    11 & 4.20 & arm64 & ossm3 & dns-aws & 164 & 79 & 60 \\
+    12 & 4.19 & arm64 & built-in & dns-gcp & 132 & 51 & 9 \\
+    13 & aro & amd64 & built-in & dns-azure & 154 & 62 & 8 \\
+    15 & osd-aws & amd64 & built-in & dns-aws & 157 & 88 & 38 \\
+    16 & rosa & amd64 & ossm3 & dns-gcp & 138 & 60 & 9 \\
+    17 & 4.22 & arm64 & built-in & dns-gcp & 133 & 52 & 8 \\
+    18 & 4.21 & arm64 & ossm3 & dns-aws & 131 & 51 & 6 \\
+    20 & 4.19 & arm64 & ossm3 & dns-azure & 134 & 50 & 2 \\
+    21 & aro & amd64 & built-in & dns-gcp & 159 & 59 & 8 \\
+    22 & osd-gcp & amd64 & ossm3 & dns-aws & 111 & 47 & 1 \\
+    24 & rosa & amd64 & ossm3 & dns-azure & 194 & 117 & 99 \\
+    25 & 4.22 & arm64 & built-in & dns-aws & 133 & 53 & 14 \\
+    26 & 4.21 & arm64 & ossm3 & dns-gcp & 144 & 65 & 16 \\
+    27 & 4.20 & arm64 & built-in & dns-azure & 135 & 51 & 6 \\
+    29 & aro & amd64 & built-in & dns-aws & 142 & 57 & 6 \\
+    30 & osd-gcp & amd64 & ossm3 & dns-gcp & 110 & 50 & 3 \\
+    31 & osd-aws & amd64 & built-in & dns-azure & 138 & 67 & 13 \\
+    \hline
+  \end{tabular}
+  \caption{Results of the executed configurations of the matrix run. Duration
+    denotes the duration of the child PipelineRun and Tests the duration of the
+    tests including the upload, both in minutes, and Failed the number of failed
+    tests out of 527. The values of configuration~31 belong to its manual
+    repetition.}
+  \label{tab:matrix-results}
+\end{table}
+
+The failures are distributed unevenly: the median configuration has eight failed
+tests, while configurations~11, 15 and~24 together account for 197 of the 349
+failures. Of the 187 distinct failed tests, 126 failed in a single
+configuration, 112 of them in one of these three, whose test phases were also
+among the longest. Most of these failures are unexpected \gls{HTTP} status codes
+and policies that did not reach the expected state in time, spread over
+unrelated areas of the test suite. This suggests slow or unstable environments
+rather than a defect of a particular functionality, but the cause was not
+investigated in this thesis.
+
+For each of the 61 tests that failed in several configurations, the
+configurations of its failures were compared with the configurations containing
+each value and each pair of values. The most frequent failure, in 16
+configurations, corresponds to no value or pair, and the auto-analysis of
+ReportPortal (Section~\ref{sec:reportportal}) classified 15 of its occurrences
+as an automation bug, because an earlier investigation had identified the test
+as unstable. Altogether, the auto-analysis classified 24 failures, and the
+remaining 325 await investigation. Only the test \texttt{test\_valid\_cert} of
+the module \texttt{test\_xfcc\_forwarding.py} corresponds exactly to a value: it
+failed in all twelve configurations with \texttt{built-in} and in none with
+\texttt{ossm3}, and the other two tests of the module failed in the same
+configurations and additionally in configuration~11. According to the logs, the
+module requires a user-managed Istio, which the implementation built into
+OpenShift does not provide, and the option \texttt{-{}-enforce} turned the
+skipping of its tests into failures. These failures thus do not indicate a
+defect of Kuadrant, but they show that a dependency on a single value stands out
+in a pairwise matrix, in which every value occurs in several configurations,
+whereas the nightly pipeline, which always uses \texttt{ossm3}
+(Section~\ref{sec:pipeline-nightly}), cannot reveal it.
+
+\section{Discussion}
+\label{sec:eval-discussion}
+The matrix run performed all three steps of automated matrix testing
+(Section~\ref{sec:matrix-testing}) without manual intervention for 23 of the 24
+executable configurations. The attributes of the launches confirm that the
+environments corresponded to the configurations: the version of OpenShift
+matches the value of \texttt{OCP} on every self-managed cluster, the managed
+offerings ran OpenShift~4.22, or 4.21 on Azure Red Hat OpenShift, and the type
+of Istio recorded by the test suite matches the value of \texttt{istioProvider}
+in every configuration.
+
+The two manual actions confirmed the risk anticipated in
+Section~\ref{sec:integration-scheduling}. Since \texttt{test-osd} and
+\texttt{test-aro} delete the cluster in a regular task, a timeout leaves the
+cluster behind just as a cancellation does, and the separate timeout of the
+\texttt{finally} tasks protects only the clusters of \texttt{test-ocp-aws}. The
+cluster of configuration~31 existed for more than three hours after the timeout.
+Deleting the clusters in \texttt{finally} tasks and repeating failed
+configurations automatically would make both actions unnecessary
+(Chapter~\ref{ch:future-work}).
+
+The run also revealed the cost of keeping \texttt{dns-coredns} in the
+specification (Section~\ref{sec:integration-mapping}). The 24 executed
+configurations cover only 65 of the 68 pairs not containing
+\texttt{dns-coredns}: the pairs $(\texttt{4.22}, \texttt{amd64})$,
+$(\texttt{aro}, \texttt{ossm3})$ and $(\texttt{4.21}, \texttt{built-in})$
+occurred only in the skipped configurations~1, 5 and~10, so that, for instance,
+Azure Red Hat OpenShift was never tested with OpenShift Service Mesh. Skipping
+configurations thus has the same effect as removing infeasible configurations
+from a generated matrix (Section~\ref{sec:kuadrant-matrix}). Without
+\texttt{dns-coredns}, the generator produces 24 configurations, the lower bound
+of $8 \cdot 3$, which cover all 68 pairs with the same number of child
+PipelineRuns. Until the pipelines support CoreDNS, the matrix should therefore
+be generated from such a reduced specification, which requires only another
+ConfigMap.
+
+Finally, a single matrix run cannot locate the cause of every failure. A
+dependency on a single value stands out, but 33 of the 65 covered pairs occur in
+only one executed configuration. A failure confined to one configuration may
+thus stem from an interaction of two of its values as well as from an
+intermittent problem of its environment, and only a repetition of the
+configuration can tell them apart. The investigation of the failures therefore
+remains with the quality engineering team, to which the matrix run delivers the
+results of all configurations in one place.
+
 \chapter{Future work}
 \label{ch:future-work}
 The following directions remain open for the further development of the
@@ -2071,13 +2275,22 @@ generator and of the pipeline:
         have to consider shared services, such as OpenShift Cluster Manager,
         through which all OpenShift Dedicated and Red Hat OpenShift Service on
         AWS clusters are created (Section~\ref{sec:integration-scheduling});
+  \item the upload of the results and the deletion of the cluster in
+        \texttt{finally} tasks of the pipelines \texttt{test-osd} and
+        \texttt{test-aro}, and an automatic repetition of a configuration whose
+        child PipelineRun failed, which would have made the manual actions of
+        the evaluated matrix run unnecessary (Section~\ref{sec:eval-discussion});
   \item support for the CoreDNS provider in the pipelines, after which the
-        configurations containing \texttt{dns-coredns} will no longer be skipped
-        (Section~\ref{sec:integration-mapping});
+        configurations containing \texttt{dns-coredns} will no longer be
+        skipped (Section~\ref{sec:integration-mapping}); until then, the matrix
+        should be generated from a specification without this value
+        (Section~\ref{sec:eval-discussion});
   \item support for attributes in \texttt{rptool}, which would allow the launches
         of a matrix run to be filtered and aggregated by kinds and values, for
         instance to compare the results of all configurations with a particular
-        \gls{DNS} provider (Section~\ref{sec:integration-results}).
+        \gls{DNS} provider, and the failures of a test to be related to the
+        values of the configurations in which it failed
+        (Sections~\ref{sec:integration-results} and~\ref{sec:eval-results}).
 \end{itemize}
 
 \chapter*{Conclusion}
@@ -2132,13 +2345,23 @@ most 27 hours, whereas at the rate of three to four configurations a day
 reported for 3scale, their manual execution would take six to eight working
 days.
 
+The evaluation on a matrix run that tested release~1.6.1 of Kuadrant confirmed
+these properties in practice. The pipeline tested 23 of the 24 executable
+configurations without manual intervention within 14.3 hours and gathered
+12,648 test results, of which $96.5\%$ passed; one configuration, whose tests
+exceeded the timeout, had to be cleaned up and repeated manually. The evaluation
+further showed that skipping the configurations with CoreDNS leaves three pairs
+untested, which a specification without this value avoids.
+
 The contribution of the author comprises the analysis of the matrix of
-Kuadrant, the improvements of the generator and the design and implementation
-of the pipeline \texttt{test-matrix} with its tasks. The remaining directions,
-outlined in Chapter~\ref{ch:future-work}, include the correction of the
-handling of zero weights, a scheduling of matrix runs that takes the individual
-cloud providers into account, the support for CoreDNS in the pipelines and the
-support for launch attributes in \texttt{rptool}.
+Kuadrant, the improvements of the generator and the design, implementation and
+evaluation of the pipeline \texttt{test-matrix} with its tasks. The remaining
+directions, outlined in Chapter~\ref{ch:future-work}, include the correction of
+the handling of zero weights, a scheduling of matrix runs that takes the
+individual cloud providers into account, the deletion of clusters in
+\texttt{finally} tasks of all pipelines started by the matrix run, the support
+for CoreDNS in the pipelines and the support for launch attributes in
+\texttt{rptool}.
 
 \appendix
 \chapter{Measurements of the generator}
