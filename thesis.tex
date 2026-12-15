@@ -156,6 +156,7 @@
 \usepackage{array} %% column formatting in tables
 \usepackage{tikz} %% diagrams
 \usetikzlibrary{positioning,calc,fit,arrows.meta}
+\setlength{\emergencystretch}{1em} %% loosen lines instead of overfilling them
 \begin{document}
 %% Uncomment the following lines (by removing the %% at the beginning)
 %% and to print out List of Abbreviations and/or Glossary in your
@@ -263,7 +264,7 @@ path of the requests~\cite{kuadrant-architecture}:
 \begin{itemize}
   \item \textbf{Control plane.} The Kuadrant Operator installs the other
         components and exposes the policies, such as \texttt{AuthPolicy},
-        \texttt{RateLimitPolicy}, \texttt{DNSPolicy}, and \texttt{TLSPolicy}.
+        \texttt{DNSPolicy}, \texttt{RateLimitPolicy}, and \texttt{TLSPolicy}.
         The Authorino and Limitador operators deploy and configure the
         corresponding components of the data plane, cert-manager manages the
         \gls{TLS} certificates requested in response to a \texttt{TLSPolicy},
@@ -848,9 +849,9 @@ order~\cite[pp.~25--26]{Urban2024thesis}:
         are all uncovered (\texttt{\_add\_triplet});
   \item find values $B$ and $C$ under the weaker condition that $(A,B)$ and
         either $(B,C)$ or $(A,C)$ are uncovered
-        (\texttt{\_add\_transitive\_triplet});
+        (\texttt{\_add\_\allowbreak transitive\_\allowbreak triplet});
   \item find any triplet $B$, $C$, $D$ whose three pairs are uncovered
-        (\texttt{\_add\_any\_triplet});
+        (\texttt{\_add\_\allowbreak any\_\allowbreak triplet});
   \item find a single value $B$ such that $(A,B)$ is uncovered.
 \end{enumerate}
 %
@@ -989,7 +990,7 @@ pipeline of Chapter~\ref{ch:test-automation} moreover requires an output that a
 subsequent step can consume directly, whereas the original implementation
 printed a human-readable listing and optionally wrote a \gls{CSV} file.
 
-The loading of the input was moved into a new module, \texttt{file\_formats},
+The loading of the input was moved into a new module, \texttt{file\_\allowbreak formats},
 responsible for all serialisation in the generator. \gls{YAML} is parsed by the
 function \texttt{safe\_load} of the PyYAML library~\cite{pyyaml}, which, unlike
 the full loader, never instantiates arbitrary objects named in the document,
@@ -1197,7 +1198,7 @@ architectures \texttt{amd64}, \texttt{arm64}, \texttt{ppc64le}, and
 \texttt{s390x}, using QEMU emulation for the foreign
 ones~\cite{setup-qemu-action}, combines the images into a manifest list, and
 pushes it to Quay.io~\cite{quay, push-to-registry-action} as
-\texttt{quay.io/rhn\_support\_azgabur/pairwise:latest}. A manifest list is a
+\texttt{quay.io/\allowbreak rhn\_support\_azgabur/\allowbreak pairwise:latest}. A manifest list is a
 single reference to several platform-specific images, of which the container
 runtime selects the one matching the host, so a pipeline step can use the same
 reference on any node. For \texttt{ppc64le}, \texttt{pyyaml} is built without
@@ -1680,7 +1681,7 @@ description~\cite{kustomize}, so that a pipeline is deployed
 together with all its tasks by a single command, \texttt{kubectl apply -k}, and
 a task shared by several pipelines is defined in exactly one
 place~\cite{testsuite-pipelines}. Most tasks run in the tools image
-\texttt{quay.io/kuadrant/testsuite-pipelines-tools}, which contains Python and
+\texttt{quay.io/\allowbreak kuadrant/\allowbreak testsuite-pipelines-tools}, which contains Python and
 the command-line clients needed to manage clusters and deploy software, such as
 \texttt{oc}, \texttt{helm}, and the clients of the cloud providers.
 The tasks that run the tests use the image of the test
@@ -1858,7 +1859,7 @@ are closed by the integration described in the following section.
 The integration consists of a new pipeline, \texttt{test-matrix}, and two new
 tasks, \texttt{pairwise-generate} and \texttt{run-matrix-configurations},
 developed by the author in the repository
-\texttt{Kuadrant/testsuite-pipelines}~\cite{testsuite-pipelines} and included in
+\texttt{Kuadrant/testsuite-pipelines} \cite{testsuite-pipelines} and included in
 the electronic appendix (Appendix~\ref{ch:e_appendix}). A single run of the
 pipeline, referred to as a
 \emph{matrix run}, generates the matrix from a specification, starts the testing
@@ -1988,7 +1989,7 @@ provisioned.
 
 \begin{table}[htbp]
   \centering
-  \begin{tabular}{ll>{\raggedright\arraybackslash}p{0.5\textwidth}}
+  \begin{tabular}{l>{\raggedright\arraybackslash}p{0.26\textwidth}>{\raggedright\arraybackslash}p{0.41\textwidth}}
     \hline
     Kind & Value & Pipeline and parameters \\
     \hline
@@ -2191,7 +2192,8 @@ counted.
 
 \begin{table}[htbp]
   \centering
-  \small
+  \footnotesize
+  \setlength{\tabcolsep}{4pt}
   \begin{tabular}{r>{\ttfamily}l>{\ttfamily}l>{\ttfamily}l>{\ttfamily}lrrr}
     \hline
     No. & OCP & arch & istioProvider & dnsProvider & Duration & Tests & Failed \\
@@ -2546,7 +2548,7 @@ The electronic appendix of this thesis contains the following items:
         was written by Jakub Urban~\cite{Urban2024thesis}, and the improvements
         by the author of this thesis.
   \item \texttt{pipeline.zip} -- the pipeline \texttt{test-matrix} and the tasks
-        \texttt{pairwise-generate} and \texttt{run-matrix-configurations}
+        \texttt{pairwise-\allowbreak generate} and \texttt{run-matrix-configurations}
         (Section~\ref{sec:generator-tekton}), which are used together with the
         existing pipelines of
         \url{https://github.com/Kuadrant/testsuite-pipelines}.
