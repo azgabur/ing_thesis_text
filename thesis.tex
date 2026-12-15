@@ -43,7 +43,7 @@
     university  = mu,
     faculty     = fi,
     type        = mgr,
-    department  = Department of Computer Systems and Communications,
+    department  = Department of Machine Learning and Data Processing,
     author      = Bc. Alexander Zgabur,
     gender      = m,
     advisor     = {RNDr. Adam Rambousek, Ph.D.},
@@ -59,7 +59,8 @@
         Todo
     },
     thanks      = {%
-        Ing. Zdeněk Kraus a spol.
+        I would like to thank Ing. Zdeněk Kraus for consultations thought the writing of the thesis,
+        as well as my work teammates for supporting me in finishing this thesis.
     },
     declarationAI = {%
         During the preparation of this thesis, I used the Claude AI
@@ -122,13 +123,13 @@ Cloud-native software rarely operates on its own. Kuadrant, an open-source
 project that connects and secures services running on Kubernetes, depends on
 the platform on which it is deployed, on the gateway that routes the traffic,
 and on external services such as \gls{DNS} providers, each of which exists in
-several variants. A defect may manifest only in a particular combination of
+several variants. A defect of the system may manifest only in a particular combination of
 these variants, so the project has to be tested in many environments before
 every release. The environments to be tested are recorded in a testing matrix,
 whose columns correspond to the configurable components and whose rows
 correspond to individual configurations. Testing every combination is
 infeasible: the number of configurations grows multiplicatively with every
-component, and each configuration requires clusters to be provisioned, the
+component, and each configuration requires Kubernetes clusters to be provisioned, the
 product to be deployed, and the test suite to be run, which takes hours.
 
 Combinatorial testing addresses the size of the matrix. Pairwise testing
@@ -344,7 +345,7 @@ Table~\ref{tab:rhcl-matrix} summarises it for release~1.4. The article
 requires OpenShift Service Mesh as the Gateway API provider, but a footnote
 adds that since OpenShift~4.19 Gateway API is provided by OpenShift
 itself~\cite{rhcl-supported-configs}. The provider can therefore be either the
-OpenShift Service Mesh operator or the implementation built into OpenShift.
+OpenShift Service Mesh operator or the implementation built into OpenShift\footnote{OpenShift is Red Hat’s Kubernetes-based platform for building, deploying, and managing applications across cloud and on-premises environments. \cite{openshift-redhat}}.
 
 \begin{table}[htbp]
   \centering
@@ -580,7 +581,7 @@ al., states that testing all pairs of parameters at least once can reveal up to
 $97\%$ of reported defects, and pairwise testing is considered a reasonable
 compromise between cost and benefit among combinatorial
 methods~\cite[p.~19]{Urban2024thesis}. Finding the smallest test set that
-satisfies it is, however, an NP-complete problem, which is why practical
+satisfies the pairwise constrains is an NP-complete problem, which is why practical
 generators, including the one this work builds upon, rely on greedy
 heuristics~\cite[p.~19]{Urban2024thesis}.
 
@@ -948,8 +949,9 @@ format is given by the option \texttt{-{}-input-format} or derived from the
 file extension. Otherwise, for instance when the specification is read from
 standard input, the content is parsed first as \gls{JSON} and, if that fails,
 as \gls{YAML}. Although \gls{YAML}~1.2 is designed as a superset of
-\gls{JSON}~\cite{yaml-spec}, PyYAML implements \gls{YAML}~1.1 and rejects some
-valid \gls{JSON} documents, for instance those indented with tab characters.
+\gls{JSON}~\cite{yaml-spec}, PyYAML primarily implements \gls{YAML}~1.1 and,
+because \gls{YAML} restricts tab characters in indentation, may reject otherwise
+valid \gls{JSON} documents containing tab-based indentation. \cite{pyyaml}
 
 The original checker accessed the keys of the document directly, so a missing
 \texttt{Parameters} key ended in an unhandled exception and a misspelt optional
@@ -1553,8 +1555,7 @@ tekton-tasks, tekton-pipelines}:
 %
 All of them are namespaced resources described in \gls{YAML}, so they can be
 stored in Git and applied to a cluster like any other manifest, and a
-PipelineRun can be created from a manifest, by the \gls{CLI} \texttt{tkn}, or
-from the OpenShift web console. Since tasks run in separate pods, they exchange
+PipelineRun can be created from a manifest, by the \gls{CLI} \texttt{tkn} or \texttt{kubectl}. Since tasks run in separate pods, they exchange
 data through \emph{parameters}, inputs substituted into the definitions;
 \emph{results}, small values written by a task and consumed by other tasks,
 whose size is limited to 4096 bytes; and \emph{workspaces}, volumes shared by
@@ -1736,9 +1737,9 @@ environment. Its graph of tasks is shown in Figure~\ref{fig:nightly-pipeline}.
 \end{figure}
 
 The run first checks that the operator catalog image of the current nightly
-build of Kuadrant exists, so that no cluster is created in vain. Three
+build of Kuadrant exists, so that no cluster is created if the test run would fail on non-existing image. Three
 OpenShift clusters are then provisioned on \gls{AWS} in parallel by
-\texttt{osia}~\cite{osia}, with the version of OpenShift, the \gls{CPU}
+\texttt{osia}~\cite{osia}, with the version of OpenShift, the CPU
 architecture, and the instance types given by parameters, and Kuadrant together
 with the tools required by the test suite is deployed on each of them by the
 task \texttt{helm-deploy} through the Helm charts of the Kuadrant
@@ -1806,7 +1807,7 @@ The integration consists of a new pipeline, \texttt{test-matrix}, and two new
 tasks, \texttt{pairwise-generate} and \texttt{run-matrix-configurations},
 developed by the author in the repository
 \texttt{Kuadrant/testsuite-pipelines}~\cite{testsuite-pipelines} and included in
-the electronic appendix. A single run of the pipeline, referred to as a
+the Appendix \ref{ch:e_appendix}. A single run of the pipeline, referred to as a
 \emph{matrix run}, generates the matrix from a specification, starts the testing
 of every generated configuration, and gathers the results of all of them in
 ReportPortal, thereby implementing all three steps of automated matrix testing.
@@ -1904,10 +1905,9 @@ parameter of the pipeline, and redirects the output into the file
 pipeline, so the specification can be updated, for instance when a new version
 of OpenShift is supported, without any change to the pipeline, and several
 specifications, such as a reduced one for a quick check, can coexist. The margin
-of $1$ ensures that the matrix consists of the 32 configurations of the pairwise
-matrix (Section~\ref{sec:excluded-pairs-weights}). The matrix is also printed
+of $1$ ensures that prioritization does not run. The matrix is also printed
 into the log, so it can be inspected in the PipelineRun, and an invalid
-specification makes the generator exit with status one, which ends the pipeline
+specification makes the generator exit with an error code, which ends the pipeline
 before any cluster is provisioned. Since the generator is deterministic, the
 matrix of a run is fully determined by the specification and the version of the
 generator, which can be pinned by referencing the image by its digest instead of
@@ -1925,7 +1925,7 @@ Listing~\ref{lst:excluded-pairs} reflect, so a configuration combining a managed
 offering with \texttt{arm64} is rejected. A kind omitted from the specification
 takes the default of the respective pipeline. The configurations containing
 \texttt{dns-coredns}, eight of the 32, are skipped and reported, because the
-pipelines cannot yet prepare an environment for CoreDNS; the value can thus
+pipelines cannot yet prepare an environment for CoreDNS at this moment; the value can thus
 remain in the specification until they can, at a cost in coverage evaluated in
 Section~\ref{sec:eval-discussion}. Any value or kind not listed in
 Table~\ref{tab:matrix-mapping} is an error, and since all configurations are
@@ -2184,7 +2184,7 @@ among the longest. Most of these failures are unexpected \gls{HTTP} status codes
 and policies that did not reach the expected state in time, spread over
 unrelated areas of the test suite. This suggests slow or unstable environments
 rather than a defect of a particular functionality, but the cause was not
-investigated in this thesis.
+investigated in this thesis. But it well known to the quality team that most of the failed tests can be flaky.
 
 For each of the 61 tests that failed in several configurations, the
 configurations of its failures were compared with the configurations containing
@@ -2298,7 +2298,7 @@ provisioned cluster, and gathers the results in ReportPortal, so that the only m
 actions left are the maintenance of the specification and the start of the
 pipeline.
 
-The analysis showed that pairwise testing suits the matrix of Kuadrant. The
+The analysis showed that pairwise testing fits the matrix of Kuadrant. The
 specification derived from the supported configurations of Red Hat Connectivity
 Link comprises four kinds with sixteen values, and its full matrix of 128
 configurations is reduced to a pairwise matrix of 32 configurations, the
@@ -2471,20 +2471,16 @@ spec:
 The electronic appendix of this thesis contains the following items:
 %
 \begin{itemize}
-  \item \texttt{pairwise/} -- the source code of the generator
-        (Chapter~\ref{ch:generator}), including the test suite, the measurement
-        tool \texttt{perf/measure.py} together with the measured data and the
-        generated figures (Appendix~\ref{ch:measurements}), the
-        \texttt{Containerfile}, the GitHub Actions workflows that test the
-        generator and publish its container image, and the specifications of
-        Kuadrant in the directory \texttt{example}. The installation and usage
-        of the generator are documented in the file \texttt{README.md}. The
-        repository is also available at
-        \url{https://github.com/azgabur/Pairwise}.
-  \item \texttt{testsuite-pipelines/} -- the pipeline \texttt{test-matrix} and
+  \item \texttt{evaulation\_data.zip} -- PipelineRun objects, logs of the executed
+        pairwise matrix pipeline and the specification used (Chapter~\ref{ch:evaluation}). Additionally contains ReportPortal
+        exported results.
+  \item \texttt{pairwise.zip} -- the source code of the generator
+        (Chapter~\ref{ch:generator}) The repository is also available at
+        \url{https://github.com/azgabur/Pairwise}. The source code improvements are authored by the author of this thesis while the original implementation was authored by Jakub Urban as part of his thesis \cite{Urban2024thesis}
+  \item \texttt{pipeline.zip} -- the pipeline \texttt{test-matrix} and
         the tasks \texttt{pairwise-generate} and
         \texttt{run-matrix-configurations} (Section~\ref{sec:generator-tekton})
-        together with their documentation, developed in the repository
+        Should be used with existing pipelines in
         \url{https://github.com/Kuadrant/testsuite-pipelines}.
 \end{itemize}
 
